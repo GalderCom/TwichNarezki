@@ -1,0 +1,14 @@
+{
+  "version": 2,
+  "dgSpecHash": "wEFgtG4uQp4=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\TwichNarezki.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\GalderCom\\.nuget\\packages\\libvlcsharp\\3.10.2\\libvlcsharp.3.10.2.nupkg.sha512",
+    "C:\\Users\\GalderCom\\.nuget\\packages\\libvlcsharp.wpf\\3.10.2\\libvlcsharp.wpf.3.10.2.nupkg.sha512",
+    "C:\\Users\\GalderCom\\.nuget\\packages\\sharpvectors\\1.8.6\\sharpvectors.1.8.6.nupkg.sha512",
+    "C:\\Users\\GalderCom\\.nuget\\packages\\sharpvectors.wpf\\1.8.6\\sharpvectors.wpf.1.8.6.nupkg.sha512",
+    "C:\\Users\\GalderCom\\.nuget\\packages\\videolan.libvlc.windows\\3.0.24\\videolan.libvlc.windows.3.0.24.nupkg.sha512"
+  ],
+  "logs": []
+}

@@ -1,0 +1,680 @@
+﻿<Window x:Class="TwichNarezki.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vlc="clr-namespace:LibVLCSharp.WPF;assembly=LibVLCSharp.WPF"
+        Title="TwichNarezki"
+        Height="800"
+        Width="1400"
+        MinHeight="700"
+        MinWidth="1100"
+        WindowStartupLocation="CenterScreen"
+        Background="#F4F5F8"
+        FontFamily="Segoe UI"
+        Closing="Window_Closing">
+
+    <Window.Resources>
+
+        <Style x:Key="NavButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#5A5A6A"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="20,0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#EAEAFF"/>
+                                <Setter Property="Foreground" Value="#5B4BCE"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CardBorder" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="20"/>
+            <Setter Property="Margin" Value="0,0,0,20"/>
+        </Style>
+
+        <Style x:Key="SelectButton" TargetType="Button">
+            <Setter Property="Background" Value="#F4F5F8"/>
+            <Setter Property="Foreground" Value="#252538"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="15,12"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <Grid>
+                                <ContentPresenter HorizontalAlignment="Left"
+                                                  VerticalAlignment="Center"/>
+                                <TextBlock Text="▼"
+                                           HorizontalAlignment="Right"
+                                           VerticalAlignment="Center"
+                                           FontSize="10"
+                                           Foreground="#9999A8"/>
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButton" TargetType="Button">
+            <Setter Property="Background" Value="#7057D9"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="15,12"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryButton" TargetType="Button">
+            <Setter Property="Background" Value="#EAEAFF"/>
+            <Setter Property="Foreground" Value="#5B4BCE"/>
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="15,12"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="10"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="330"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ЛЕВОЕ МЕНЮ -->
+
+        <Border Grid.Column="0"
+                Background="White"
+                BorderBrush="#E5E5EB"
+                BorderThickness="0,0,1,0">
+
+            <DockPanel Margin="20">
+
+                <StackPanel DockPanel.Dock="Top"
+                            Orientation="Horizontal"
+                            Margin="10,15,0,35">
+
+                    <Border Background="#7057D9"
+                            Width="36"
+                            Height="36"
+                            CornerRadius="9"
+                            Margin="0,0,10,0">
+
+                        <TextBlock Text="▶"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+
+                    <TextBlock Text="TwichNarezki"
+                               FontSize="20"
+                               FontWeight="Bold"
+                               Foreground="#252538"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Top">
+                    <Button Content="🏠  Главная"
+                            Style="{StaticResource NavButton}"
+                            Background="#EAEAFF"
+                            Foreground="#5B4BCE"/>
+
+                    <Button Content="📡  Каналы"
+                            Style="{StaticResource NavButton}"/>
+
+                    <Button Content="🎬  Записи"
+                            Style="{StaticResource NavButton}"/>
+
+                    <Button Content="✂  Сегментация"
+                            Style="{StaticResource NavButton}"/>
+
+                    <Button Content="🛡  Цензура"
+                            Style="{StaticResource NavButton}"/>
+
+                    <Button Content="▶  YouTube"
+                            Style="{StaticResource NavButton}"/>
+                </StackPanel>
+
+                <Button Content="⚙  Настройки"
+                        Style="{StaticResource NavButton}"
+                        DockPanel.Dock="Bottom"
+                        Margin="0,0,0,15"/>
+
+            </DockPanel>
+        </Border>
+
+        <!-- ПРАВАЯ ПАНЕЛЬ -->
+
+        <ScrollViewer Grid.Column="2"
+                      VerticalScrollBarVisibility="Auto"
+                      Margin="0,20,20,20">
+
+            <StackPanel>
+
+                <!-- СТАТУС ЗАПИСИ -->
+
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+
+                        <TextBlock Text="●  СТАТУС ЗАПИСИ"
+                                   Foreground="#7057D9"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"/>
+
+                        <TextBlock x:Name="StatusText"
+                                  Text="ВЫБЕРИ КАНАЛ"
+                                   FontSize="20"
+                                   FontWeight="Bold"
+                                   Foreground="#252538"
+                                   Margin="0,12,0,5"/>
+
+                        <TextBlock x:Name="RecordingInfo"
+                                   Text="Ожидание запуска"
+                                   FontSize="12"
+                                   Foreground="#88889A"/>
+
+                        <Border Height="1"
+                                Background="#EEEEF3"
+                                Margin="0,15,0,15"/>
+
+                        <TextBlock Text="ВРЕМЯ ЗАПИСИ"
+                                   FontSize="11"
+                                   Foreground="#9999A8"
+                                   FontWeight="SemiBold"/>
+
+                        <TextBlock x:Name="RecordingTimer"
+                                   Text="00:00:00"
+                                   FontSize="30"
+                                   FontWeight="Bold"
+                                   Foreground="#252538"
+                                   Margin="0,5,0,0"/>
+
+                        <StackPanel Orientation="Horizontal"
+                                    Margin="0,12,0,0">
+
+                            <Ellipse x:Name="RecordIndicator"
+                                     Width="9"
+                                     Height="9"
+                                     Fill="#AAAAAA"
+                                     Margin="0,0,8,0"/>
+
+                            <TextBlock x:Name="RecordLabel"
+                                       Text="REC OFF"
+                                       FontSize="12"
+                                       FontWeight="Bold"
+                                       Foreground="#88889A"/>
+                        </StackPanel>
+
+                    </StackPanel>
+                </Border>
+
+                <!-- УПРАВЛЕНИЕ КАНАЛОМ -->
+
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+
+                        <TextBlock Text="Выбери канал"
+                   Foreground="#88889A"
+                   FontSize="12"
+                   Margin="0,0,0,5"/>
+
+                        <ComboBox x:Name="ChannelComboBox"
+                  Height="42"
+                  Padding="10,6"
+                  Background="#F4F5F8"
+                  Foreground="#252538"
+                  BorderThickness="0"
+                  FontSize="14"
+                  SelectedIndex="-1"
+                  SelectionChanged="ChannelComboBox_SelectionChanged"
+                  Margin="0,0,0,10">
+
+                            <ComboBoxItem Content="t2x2" Tag="t2x2"/>
+                            <ComboBoxItem Content="dangar" Tag="dangar"/>
+                            <ComboBoxItem Content="sasvot" Tag="sasvot"/>
+
+                        </ComboBox>
+
+                        <Button x:Name="ConnectButton"
+                Content="Подключиться"
+                Style="{StaticResource PrimaryButton}"
+                Click="Connect_Click"
+                IsEnabled="False"/>
+
+                        <TextBlock Text="1080p (60 FPS)"
+                   Foreground="#88889A"
+                   FontSize="12"
+                   Margin="0,5,0,10"/>
+
+                        <Grid Margin="0,5,0,20">
+
+                            <TextBlock Text="Автопереподключение"
+                       Foreground="#252538"
+                       FontSize="13"
+                       VerticalAlignment="Center"/>
+
+                            <ToggleButton x:Name="ReconnectToggle"
+                          HorizontalAlignment="Right"
+                          IsChecked="True"
+                          Width="40"
+                          Height="22"/>
+                        </Grid>
+
+                        <Button x:Name="StartButton"
+                IsEnabled="False"
+                Style="{StaticResource PrimaryButton}"
+                Click="Start_Click">
+
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="▶" Margin="0,0,10,0"/>
+                                <TextBlock Text="Начать запись"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="StopButton"
+                Style="{StaticResource SecondaryButton}"
+                Click="Stop_Click"
+                Visibility="Collapsed">
+
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="■" Margin="0,0,10,0"/>
+                                <TextBlock Text="Остановить запись"/>
+                            </StackPanel>
+                        </Button>
+
+                    </StackPanel>
+                </Border>
+
+                <!-- БЫСТРЫЕ ДЕЙСТВИЯ -->
+
+                <Border Style="{StaticResource CardBorder}">
+                    <StackPanel>
+
+                        <TextBlock Text="⚡ Быстрые действия"
+                                   FontSize="16"
+                                   FontWeight="SemiBold"
+                                   Foreground="#252538"
+                                   Margin="0,0,0,15"/>
+
+                        <Button Style="{StaticResource SelectButton}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="✂"
+                                           Margin="0,0,10,0"/>
+                                <TextBlock Text="Сегментировать запись"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource SelectButton}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="🛡"
+                                           Margin="0,0,10,0"/>
+                                <TextBlock Text="Запикать все маты"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Style="{StaticResource SelectButton}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="▶"
+                                           Margin="0,0,10,0"/>
+                                <TextBlock Text="Подготовить для YouTube"/>
+                            </StackPanel>
+                        </Button>
+
+                    </StackPanel>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ЦЕНТРАЛЬНАЯ ОБЛАСТЬ -->
+
+        <Grid Grid.Column="1"
+              Margin="30,20,30,20">
+
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="350"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <!-- ЗАГОЛОВОК -->
+
+            <StackPanel Grid.Row="0"
+                        Margin="0,0,0,15">
+
+                <TextBlock Text="TwichNarezki"
+                           FontSize="32"
+                           FontWeight="Bold"
+                           Foreground="#252538"/>
+
+                <TextBlock Text="Записывай и обрабатывай Twitch-трансляции"
+                           FontSize="15"
+                           Foreground="#88889A"
+                           Margin="0,5,0,0"/>
+            </StackPanel>
+
+            <!-- ИНФОРМАЦИЯ О СТРИМЕРЕ -->
+
+            <Grid Grid.Row="1"
+                  Height="45"
+                  Margin="0,0,0,10">
+
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal"
+                            VerticalAlignment="Center">
+
+                    <Border Background="#7057D9"
+                            Width="30"
+                            Height="30"
+                            CornerRadius="8"
+                            Margin="0,0,10,0">
+
+                        <TextBlock Text="▶"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Border>
+
+                    <TextBlock x:Name="StreamerName"
+                               Text="Канал не выбран"
+                               Foreground="#252538"
+                               FontSize="16"
+                               FontWeight="Bold"
+                               VerticalAlignment="Center"/>
+
+                    <TextBlock Text="  Twitch"
+                               Foreground="#88889A"
+                               FontSize="13"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <Border Grid.Column="1"
+                        Background="#EEEEF3"
+                        CornerRadius="6"
+                        Padding="10,5"
+                        VerticalAlignment="Center">
+
+                    <StackPanel Orientation="Horizontal">
+
+                        <Ellipse x:Name="LiveStatusDot"
+                                 Width="8"
+                                 Height="8"
+                                 Fill="#9999A8"
+                                 Margin="0,0,7,0"/>
+
+                        <TextBlock x:Name="LiveStatusText"
+                                   Text="ПОДКЛЮЧЕНИЕ"
+                                   Foreground="#777788"
+                                   FontSize="11"
+                                   FontWeight="Bold"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ВИДЕОПЛЕЕР -->
+
+            <Border Grid.Row="2"
+                    Background="Black"
+                    CornerRadius="16"
+                    ClipToBounds="True"
+                    Margin="0">
+
+                <Grid Background="Black">
+
+                    <vlc:VideoView x:Name="LiveVideo"
+                                   HorizontalAlignment="Stretch"
+                                   VerticalAlignment="Stretch"
+                                   Background="Black"/>
+
+                </Grid>
+            </Border>
+
+            <!-- ГРОМКОСТЬ -->
+
+            <Grid Grid.Row="3"
+                  Margin="0,1,0,15">
+
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+
+                    <Border x:Name="VolumePanel"
+                            Background="#252538"
+                            CornerRadius="12"
+                            Padding="12,8"
+                            Margin="0,0,8,0"
+                            Visibility="Collapsed">
+
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+
+                            <TextBlock Text="Громкость"
+                                       Foreground="White"
+                                       FontSize="12"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,10,0"/>
+
+                            <Slider x:Name="VolumeSlider"
+                                    Width="120"
+                                    Minimum="0"
+                                    Maximum="100"
+                                    Value="100"
+                                    VerticalAlignment="Center"
+                                    ValueChanged="VolumeSlider_ValueChanged"/>
+
+                            <TextBlock x:Name="VolumePercent"
+                                       Text="100%"
+                                       Foreground="White"
+                                       FontSize="12"
+                                       Width="38"
+                                       TextAlignment="Right"
+                                       VerticalAlignment="Center"
+                                       Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Background="#7057D9"
+                            CornerRadius="10"
+                            Width="36"
+                            Height="36"
+                            ClipToBounds="True">
+
+                        <Button x:Name="VolumeButton"
+                                Background="Transparent"
+                                Foreground="White"
+                                BorderThickness="0"
+                                Cursor="Hand"
+                                Click="VolumeButton_Click"
+                                ToolTip="Громкость">
+
+                            <TextBlock x:Name="VolumeIcon"
+                                       Text="🔊"
+                                       FontSize="20"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                        </Button>
+                    </Border>
+                </StackPanel>
+            </Grid>
+
+            <!-- ПОСЛЕДНИЕ ЗАПИСИ -->
+
+            <Border Grid.Row="4"
+                    Style="{StaticResource CardBorder}"
+                    Margin="0"
+                    VerticalAlignment="Stretch">
+
+                <Grid>
+
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0"
+                          Margin="0,0,0,12">
+
+                        <StackPanel Orientation="Horizontal">
+
+                            <TextBlock Text="🕒 Последние записи"
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       Foreground="#252538"/>
+
+                            <TextBlock x:Name="RecordingsCount"
+                                       Text="(0)"
+                                       FontSize="13"
+                                       Foreground="#88889A"
+                                       VerticalAlignment="Center"
+                                       Margin="8,2,0,0"/>
+                        </StackPanel>
+
+                        <Button Content="Обновить ↻"
+                                HorizontalAlignment="Right"
+                                Background="Transparent"
+                                Foreground="#7057D9"
+                                BorderThickness="0"
+                                Cursor="Hand"
+                                Click="RefreshRecordings_Click"/>
+                    </Grid>
+
+                    <TextBlock Grid.Row="0"
+                               x:Name="EmptyRecordingsText"
+                               Text="Пока нет сохранённых записей"
+                               Foreground="#9999A8"
+                               FontSize="13"
+                               Margin="0,35,0,8"
+                               Visibility="Visible"/>
+
+                    <ScrollViewer Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+
+                        <ItemsControl x:Name="RecordingsList">
+
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+
+                                    <Border Background="#F4F5F8"
+                                            CornerRadius="9"
+                                            Padding="10"
+                                            Margin="0,0,0,7">
+
+                                        <Grid>
+
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel VerticalAlignment="Center">
+
+                                                <TextBlock Text="{Binding FileName, Mode=OneWay}"
+                                                           FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="#252538"
+                                                           TextTrimming="CharacterEllipsis"/>
+
+                                                <TextBlock FontSize="11"
+                                                           Foreground="#88889A"
+                                                           Margin="0,3,0,0">
+
+                                                    <Run Text="{Binding DisplayDate, Mode=OneWay}"/>
+                                                    <Run Text="  •  "/>
+                                                    <Run Text="{Binding DisplaySize, Mode=OneWay}"/>
+                                                </TextBlock>
+                                            </StackPanel>
+
+                                            <Button Grid.Column="1"
+                                                    Content="Открыть"
+                                                    Click="OpenRecording_Click"
+                                                    Background="#EAEAFF"
+                                                    Foreground="#5B4BCE"
+                                                    BorderThickness="0"
+                                                    Padding="10,7"
+                                                    Margin="8,0,5,0"
+                                                    Cursor="Hand"/>
+
+                                            <Button Grid.Column="2"
+                                                    Content="Удалить"
+                                                    Click="DeleteRecording_Click"
+                                                    Background="#FCEAEA"
+                                                    Foreground="#C04444"
+                                                    BorderThickness="0"
+                                                    Padding="10,7"
+                                                    Cursor="Hand"/>
+
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
