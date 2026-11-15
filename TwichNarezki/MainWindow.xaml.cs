@@ -1,10 +1,16 @@
-﻿using LibVLCSharp.Shared;
+﻿
+using LibVLCSharp.Shared;
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -37,13 +43,20 @@ namespace TwichNarezki
 
         private readonly DispatcherTimer _recordingTimer = new();
         private readonly DispatcherTimer _indicatorTimer = new();
+        private readonly DispatcherTimer _twitchTimer = new();
+
         private readonly Stopwatch _recordingStopwatch = new();
 
         private readonly StringBuilder _streamlinkLog = new();
         private readonly object _logLock = new();
 
-        // Однократная фоновая очистка процессов, оставшихся после прошлого запуска.
         private Task _startupCleanupTask = Task.CompletedTask;
+
+        // Twitch
+        private readonly ObservableCollection<StreamerInfo> _streamers = new();
+        private TwitchApiService? _twitchApi;
+        private CancellationTokenSource? _twitchCancellation;
+        private bool _isRefreshingTwitch;
 
         private bool _isRecording;
         private bool _isClosing;
@@ -55,6 +68,8 @@ namespace TwichNarezki
         public MainWindow()
         {
             InitializeComponent();
+
+            StreamerCardsList.ItemsSource = _streamers;
 
             _recordingTimer.Interval = TimeSpan.FromSeconds(1);
             _recordingTimer.Tick += (_, _) =>
@@ -70,6 +85,10 @@ namespace TwichNarezki
                 RecordIndicator.Opacity = _indicatorVisible ? 1 : 0.25;
             };
 
+            // Проверка Twitch каждые 60 секунд.
+            _twitchTimer.Interval = TimeSpan.FromSeconds(60);
+            _twitchTimer.Tick += TwitchTimer_Tick;
+
             Loaded += MainWindow_Loaded;
         }
 
@@ -77,13 +96,15 @@ namespace TwichNarezki
         // INITIALIZATION
         // ==========================================
 
-        private void MainWindow_Loaded(object sender, RoutedEventArgs e)
+        private async void MainWindow_Loaded(
+            object sender, RoutedEventArgs e)
         {
-            // Не блокируем открытие окна поиском старых процессов.
             _startupCleanupTask =
                 Task.Run(CleanupOrphanedStreamlinkProcesses);
 
             RefreshRecordings();
+
+            LoadStreamers();
 
             ChannelComboBox.SelectedIndex = -1;
             _selectedChannel = null;
@@ -91,13 +112,16 @@ namespace TwichNarezki
 
             StreamerName.Text = "Канал не выбран";
             SetLiveState(false, "ВЫБЕРИ КАНАЛ");
+            UpdateStreamerCards();
 
             try
             {
                 if (!File.Exists(StreamlinkPath))
+                {
                     throw new FileNotFoundException(
                         "Streamlink не найден. Проверь путь:",
                         StreamlinkPath);
+                }
 
                 Core.Initialize();
 
@@ -133,16 +157,18 @@ namespace TwichNarezki
                     }));
                 };
 
-                _mediaPlayer.EncounteredError += (_, _) =>
+                _mediaPlayer.Playing += (_, _) =>
                 {
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         if (_isClosing)
                             return;
 
-                        SetLiveState(false, "ОШИБКА VLC");
-                        RecordingInfo.Text =
-                            "VLC не смог получить видеопоток";
+                        OfflineMessage.Visibility = Visibility.Collapsed;
+
+                        SetLiveState(true, "LIVE");
+
+                        RecordingInfo.Text = "Трансляция воспроизводится";
                     }));
                 };
 
@@ -150,11 +176,13 @@ namespace TwichNarezki
 
                 _isInitialized = true;
 
-                ConnectButton.IsEnabled = false;
                 StartButton.IsEnabled = false;
 
                 RecordingInfo.Text =
-                    "Выбери канал и нажми «Подключиться»";
+                    "Нажми на карточку стримера для подключения";
+
+                // Запускаем Twitch отдельно от VLC.
+                await InitializeTwitchAsync();
             }
             catch (Exception ex)
             {
@@ -170,6 +198,446 @@ namespace TwichNarezki
         }
 
         // ==========================================
+        // STREAMER LIST
+        // ==========================================
+
+        private sealed class StreamerConfig
+        {
+            public string Login { get; set; } = "";
+            public string DisplayName { get; set; } = "";
+        }
+
+        private void LoadStreamers()
+        {
+            try
+            {
+                string filePath = Path.Combine(
+                    AppContext.BaseDirectory,
+                    "streamers.json");
+
+                List<StreamerConfig>? configs = null;
+
+                if (File.Exists(filePath))
+                {
+                    string json = File.ReadAllText(filePath);
+
+                    configs = JsonSerializer.Deserialize<List<StreamerConfig>>(
+                        json,
+                        new JsonSerializerOptions
+                        {
+                            PropertyNameCaseInsensitive = true
+                        });
+                }
+
+                // Запасной список, если JSON отсутствует или пуст.
+                if (configs == null || configs.Count == 0)
+                {
+                    configs = new List<StreamerConfig>
+                    {
+                        new() { Login = "t2x2", DisplayName = "T2x2" },
+                        new() { Login = "buster", DisplayName = "Buster" },
+                        new() { Login = "evelone", DisplayName = "Evelone" },
+                        new() { Login = "xqc", DisplayName = "xQc" },
+                        new() { Login = "KaiCenat", DisplayName = "Kai Cenat" },
+                        new() { Login = "HasanAbi", DisplayName = "HasanAbi" }
+                    };
+
+                    File.WriteAllText(
+                        filePath,
+                        JsonSerializer.Serialize(
+                            configs,
+                            new JsonSerializerOptions
+                            {
+                                WriteIndented = true
+                            }));
+                }
+
+                _streamers.Clear();
+                ChannelComboBox.Items.Clear();
+
+                foreach (var config in configs)
+                {
+                    string login = config.Login.Trim();
+
+                    if (string.IsNullOrWhiteSpace(login))
+                        continue;
+
+                    // Не добавляем повторяющиеся логины.
+                    if (_streamers.Any(s =>
+                        s.Login.Equals(
+                            login,
+                            StringComparison.OrdinalIgnoreCase)))
+                    {
+                        continue;
+                    }
+
+                    var streamer = new StreamerInfo
+                    {
+                        Login = login,
+                        DisplayName = string.IsNullOrWhiteSpace(config.DisplayName)
+                            ? login
+                            : config.DisplayName,
+                        IsLive = false,
+                        IsSelected = false
+                    };
+
+                    _streamers.Add(streamer);
+
+                    ChannelComboBox.Items.Add(new ComboBoxItem
+                    {
+                        Content = streamer.DisplayName,
+                        Tag = streamer.Login
+                    });
+                }
+
+                Debug.WriteLine(
+                    $"Загружено стримеров: {_streamers.Count}");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    $"Не удалось загрузить streamers.json:\n{ex.Message}",
+                    "Ошибка списка стримеров",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+
+        // ==========================================
+        // TWITCH API
+        // ==========================================
+
+        private async Task InitializeTwitchAsync()
+        {
+            if (_isClosing || _streamers.Count == 0)
+                return;
+
+            try
+            {
+                _twitchCancellation?.Dispose();
+                _twitchCancellation = new CancellationTokenSource();
+
+                _twitchApi?.Dispose();
+                _twitchApi = new TwitchApiService();
+
+                RecordingInfo.Text = "Загрузка данных Twitch...";
+
+                // Загружаем настоящие аватарки.
+                await _twitchApi.InitializeAsync(
+                    _streamers,
+                    _twitchCancellation.Token);
+
+                if (_isClosing)
+                    return;
+
+                // Первая проверка LIVE сразу после запуска.
+                await RefreshTwitchStatusesAsync();
+
+                if (_isClosing)
+                    return;
+
+                // Дальше проверяем каждые 60 секунд.
+                _twitchTimer.Start();
+
+                RecordingInfo.Text =
+                    "Нажми на карточку стримера для подключения";
+            }
+            catch (OperationCanceledException)
+            {
+                // Нормально при закрытии окна.
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"Ошибка инициализации Twitch: {ex}");
+
+                if (!_isClosing)
+                {
+                    RecordingInfo.Text =
+                        "Twitch API недоступен. Проверь Client Secret.";
+
+                    // Не закрываем приложение:
+                    // VLC и Streamlink продолжают работать.
+                }
+            }
+        }
+
+        private async void TwitchTimer_Tick(
+            object? sender, EventArgs e)
+        {
+            await RefreshTwitchStatusesAsync();
+        }
+
+        private async Task RefreshTwitchStatusesAsync()
+        {
+            if (_isClosing ||
+                _isRefreshingTwitch ||
+                _twitchApi == null ||
+                _twitchCancellation == null)
+            {
+                return;
+            }
+
+            _isRefreshingTwitch = true;
+
+            try
+            {
+                await _twitchApi.RefreshLiveStatusesAsync(
+                    _streamers,
+                    _twitchCancellation.Token);
+
+                Debug.WriteLine(
+                    $"Статусы Twitch обновлены: {DateTime.Now:T}");
+            }
+            catch (OperationCanceledException)
+            {
+                // Запрос отменён при закрытии окна.
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine(
+                    $"Ошибка обновления статусов Twitch: {ex.Message}");
+            }
+            finally
+            {
+                _isRefreshingTwitch = false;
+            }
+        }
+
+        // ==========================================
+        // STREAMER CARDS
+        // ==========================================
+
+        private async void StreamerCard_Click(
+            object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button button || button.Tag == null)
+                return;
+
+            if (!_isInitialized ||
+                _isRecording ||
+                _isSwitchingChannel ||
+                _isClosing)
+            {
+                return;
+            }
+
+            string channel = button.Tag.ToString()!;
+
+            int selectedIndex = -1;
+
+            for (int i = 0; i < ChannelComboBox.Items.Count; i++)
+            {
+                if (ChannelComboBox.Items[i] is ComboBoxItem item &&
+                    string.Equals(
+                        item.Tag?.ToString(),
+                        channel,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    selectedIndex = i;
+                    break;
+                }
+            }
+
+            if (selectedIndex < 0)
+                return;
+
+            ChannelComboBox.SelectedIndex = selectedIndex;
+
+            _selectedChannel = channel;
+            UpdateStreamerCards();
+
+            if (_connectedChannel == channel && _isLive)
+            {
+                RecordingInfo.Text = "Этот канал уже подключён";
+                return;
+            }
+
+            await ChangeChannelAsync(channel);
+        }
+
+        private void UpdateStreamerCards()
+        {
+            if (StreamerCardsList == null)
+                return;
+
+            foreach (var streamer in StreamerCardsList.Items)
+            {
+                if (streamer is StreamerInfo info)
+                {
+                    info.IsSelected = string.Equals(
+                        info.Login,
+                        _selectedChannel,
+                        StringComparison.OrdinalIgnoreCase);
+                }
+            }
+        }
+
+        // ==========================================
+        // CHANNEL SELECTION
+        // ==========================================
+
+        private string? GetSelectedChannel()
+        {
+            if (ChannelComboBox.SelectedItem is ComboBoxItem item)
+                return item.Tag?.ToString();
+
+            return null;
+        }
+
+        private void ChannelComboBox_SelectionChanged(
+            object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isInitialized || _isClosing)
+                return;
+
+            _selectedChannel = GetSelectedChannel();
+
+            UpdateStreamerCards();
+
+            if (!string.IsNullOrWhiteSpace(_selectedChannel))
+            {
+                var streamer = _streamers.FirstOrDefault(s =>
+                    s.Login.Equals(
+                        _selectedChannel,
+                        StringComparison.OrdinalIgnoreCase));
+
+                string displayName =
+                    streamer?.DisplayName ?? _selectedChannel;
+
+                if (_connectedChannel == null)
+                    StreamerName.Text = displayName;
+                else if (!string.Equals(
+                    _connectedChannel,
+                    _selectedChannel,
+                    StringComparison.OrdinalIgnoreCase))
+                    StreamerName.Text =
+                        $"{displayName} (не подключён)";
+            }
+            else
+            {
+                StreamerName.Text = "Канал не выбран";
+            }
+        }
+
+        // ==========================================
+        // CHANGE CHANNEL
+        // ==========================================
+
+        private async Task ChangeChannelAsync(string channel)
+        {
+            if (_isSwitchingChannel || _isRecording || _isClosing)
+                return;
+
+            if (string.Equals(
+                _connectedChannel,
+                channel,
+                StringComparison.OrdinalIgnoreCase) && _isLive)
+                return;
+
+            _isSwitchingChannel = true;
+
+            ChannelComboBox.IsEnabled = false;
+            StartButton.IsEnabled = false;
+
+            _selectedChannel = channel;
+            _connectedChannel = null;
+
+            UpdateStreamerCards();
+
+            var streamer = _streamers.FirstOrDefault(s =>
+                s.Login.Equals(
+                    channel,
+                    StringComparison.OrdinalIgnoreCase));
+
+            StreamerName.Text = streamer?.DisplayName ?? channel;
+
+            try
+            {
+                // Дожидаемся первоначальной очистки старых процессов.
+                await _startupCleanupTask;
+
+                if (_isClosing)
+                    return;
+
+                // Останавливаем предыдущую трансляцию.
+                _mediaPlayer?.Stop();
+
+                _currentMedia?.Dispose();
+                _currentMedia = null;
+
+                await StopStreamServerAsync();
+
+                if (_isClosing)
+                    return;
+
+                // ПРОВЕРКА СТАТУСА TWITCH ДО ЗАПУСКА STREAMLINK.
+                if (streamer == null || !streamer.IsLive)
+                {
+                    _connectedChannel = null;
+
+                    SetLiveState(false, "НЕ В СЕТИ");
+
+                    OfflineMessage.Visibility = Visibility.Visible;
+
+                    StatusText.Text = "СТРИМЕР НЕ В СЕТИ";
+                    RecordingInfo.Text =
+                        $"{streamer?.DisplayName ?? channel} сейчас не ведёт трансляцию.";
+
+                    StartButton.IsEnabled = false;
+
+                    Debug.WriteLine(
+                        $"Канал {channel} не в эфире. Streamlink не запускается.");
+
+                    return;
+                }
+
+                // Стример в эфире — скрываем сообщение и подключаемся.
+                OfflineMessage.Visibility = Visibility.Collapsed;
+
+                SetLiveState(false, "ПОДКЛЮЧЕНИЕ");
+
+                RecordingInfo.Text = $"Подключение к {channel}...";
+
+                // Streamlink запускается только для LIVE-канала.
+                await StartChannelStreamAsync(channel);
+            }
+            catch (Exception ex)
+            {
+                SetLiveState(false, "ОШИБКА");
+
+                OfflineMessage.Visibility = Visibility.Collapsed;
+
+                RecordingInfo.Text = "Не удалось подключить канал";
+
+                _connectedChannel = null;
+
+                await StopStreamServerAsync();
+
+                if (!_isClosing)
+                {
+                    MessageBox.Show(
+                        $"Не удалось подключиться к {channel}.\n\n{ex.Message}",
+                        "Ошибка подключения",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Error);
+                }
+            }
+            finally
+            {
+                _isSwitchingChannel = false;
+
+                if (!_isClosing)
+                {
+                    ChannelComboBox.IsEnabled = true;
+
+                    StartButton.IsEnabled =
+                        _isLive && !_isRecording;
+                }
+            }
+        }
+
+        // ==========================================
         // AUTOMATIC STREAMLINK CLEANUP
         // ==========================================
 
@@ -177,8 +645,11 @@ namespace TwichNarezki
         {
             try
             {
-                string pythonPath = StreamlinkPythonPath.Replace("'", "''");
-                string streamlinkPath = StreamlinkPath.Replace("'", "''");
+                string pythonPath =
+                    StreamlinkPythonPath.Replace("'", "''");
+
+                string streamlinkPath =
+                    StreamlinkPath.Replace("'", "''");
 
                 string script = $@"
 $ErrorActionPreference = 'Stop'
@@ -230,7 +701,6 @@ ForEach-Object {{
                     return;
                 }
 
-                // Считываем вывод сразу, чтобы не заблокировать pipe.
                 Task<string> outputTask =
                     powershell.StandardOutput.ReadToEndAsync();
 
@@ -245,7 +715,6 @@ ForEach-Object {{
                     }
                     catch
                     {
-                        // PowerShell мог уже завершиться.
                     }
 
                     Debug.WriteLine(
@@ -284,11 +753,9 @@ ForEach-Object {{
                     }
                     catch (ArgumentException)
                     {
-                        // Процесс уже завершился.
                     }
                     catch (InvalidOperationException)
                     {
-                        // Процесс уже завершился.
                     }
                     catch (System.ComponentModel.Win32Exception ex)
                     {
@@ -305,148 +772,6 @@ ForEach-Object {{
         }
 
         // ==========================================
-        // CHANNEL SELECTION
-        // ==========================================
-
-        private string? GetSelectedChannel()
-        {
-            if (ChannelComboBox.SelectedItem is ComboBoxItem item)
-                return item.Tag?.ToString();
-
-            return null;
-        }
-
-        private void ChannelComboBox_SelectionChanged(
-            object sender, SelectionChangedEventArgs e)
-        {
-            if (!_isInitialized || _isClosing)
-                return;
-
-            string? channel = GetSelectedChannel();
-            _selectedChannel = channel;
-
-            ConnectButton.IsEnabled =
-                !string.IsNullOrWhiteSpace(channel) &&
-                !_isRecording &&
-                !_isSwitchingChannel;
-
-            if (!string.IsNullOrWhiteSpace(channel))
-            {
-                if (_connectedChannel == null)
-                    StreamerName.Text = channel;
-                else if (_connectedChannel != channel)
-                    StreamerName.Text = $"{channel} (не подключён)";
-
-                RecordingInfo.Text =
-                    _connectedChannel == channel
-                        ? "Этот канал уже подключён"
-                        : $"Выбран канал {channel}. Нажми «Подключиться»";
-            }
-            else
-            {
-                StreamerName.Text = "Канал не выбран";
-            }
-        }
-
-        // ==========================================
-        // CONNECT BUTTON
-        // ==========================================
-
-        private async void Connect_Click(
-            object sender, RoutedEventArgs e)
-        {
-            if (_isClosing || _isRecording || _isSwitchingChannel)
-                return;
-
-            string? channel = GetSelectedChannel();
-
-            if (string.IsNullOrWhiteSpace(channel))
-            {
-                MessageBox.Show(
-                    "Сначала выбери канал.",
-                    "Канал не выбран",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Information);
-                return;
-            }
-
-            await ChangeChannelAsync(channel);
-        }
-
-        private async Task ChangeChannelAsync(string channel)
-        {
-            if (_isSwitchingChannel || _isRecording || _isClosing)
-                return;
-
-            _isSwitchingChannel = true;
-
-            ChannelComboBox.IsEnabled = false;
-            ConnectButton.IsEnabled = false;
-            ConnectButton.Content = "Подключение...";
-            StartButton.IsEnabled = false;
-
-            _selectedChannel = channel;
-            _connectedChannel = null;
-
-            StreamerName.Text = channel;
-
-            SetLiveState(false, "ПОДКЛЮЧЕНИЕ");
-            RecordingInfo.Text = $"Подключение к {channel}...";
-
-            try
-            {
-                // Дожидаемся только первоначальной фоновой очистки.
-                await _startupCleanupTask;
-
-                if (_isClosing)
-                    return;
-
-                _mediaPlayer?.Stop();
-
-                _currentMedia?.Dispose();
-                _currentMedia = null;
-
-                await StopStreamServerAsync();
-
-                if (_isClosing)
-                    return;
-
-                await StartChannelStreamAsync(channel);
-            }
-            catch (Exception ex)
-            {
-                SetLiveState(false, "ОШИБКА");
-                RecordingInfo.Text = "Не удалось подключить канал";
-
-                await StopStreamServerAsync();
-
-                if (!_isClosing)
-                {
-                    MessageBox.Show(
-                        $"Не удалось подключиться к {channel}.\n\n{ex.Message}",
-                        "Ошибка подключения",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Error);
-                }
-            }
-            finally
-            {
-                _isSwitchingChannel = false;
-
-                if (!_isClosing)
-                {
-                    ChannelComboBox.IsEnabled = true;
-                    ConnectButton.Content = "Подключиться";
-
-                    ConnectButton.IsEnabled =
-                        !string.IsNullOrWhiteSpace(GetSelectedChannel());
-
-                    StartButton.IsEnabled = _isLive && !_isRecording;
-                }
-            }
-        }
-
-        // ==========================================
         // STREAMLINK
         // ==========================================
 
@@ -455,7 +780,6 @@ ForEach-Object {{
             if (_isClosing)
                 return;
 
-            // Streamlink уже остановлен в ChangeChannelAsync.
             await WaitForPortReleaseAsync();
 
             lock (_logLock)
@@ -507,11 +831,9 @@ ForEach-Object {{
             startInfo.ArgumentList.Add("info");
 
             startInfo.ArgumentList.Add("--player-external-http");
-            startInfo.ArgumentList.Add(
-                "--player-external-http-interface");
+            startInfo.ArgumentList.Add("--player-external-http-interface");
             startInfo.ArgumentList.Add("127.0.0.1");
-            startInfo.ArgumentList.Add(
-                "--player-external-http-port");
+            startInfo.ArgumentList.Add("--player-external-http-port");
             startInfo.ArgumentList.Add(StreamPort.ToString());
             startInfo.ArgumentList.Add(
                 $"https://www.twitch.tv/{channel}");
@@ -589,11 +911,9 @@ ForEach-Object {{
                 }
                 catch (SocketException)
                 {
-                    // Порт ещё не открыт.
                 }
                 catch (TimeoutException)
                 {
-                    // Повторяем проверку.
                 }
 
                 await Task.Delay(300);
@@ -689,14 +1009,12 @@ ForEach-Object {{
                         }
                         catch
                         {
-                            // Процесс мог уже завершиться.
                         }
                     }
                 }
             }
             catch (InvalidOperationException)
             {
-                // Процесс уже завершился.
             }
             catch (System.ComponentModel.Win32Exception ex)
             {
@@ -721,13 +1039,12 @@ ForEach-Object {{
 
         private void ApplyVideoCrop()
         {
-            if (_mediaPlayer == null)
-                return;
+            if (_mediaPlayer == null) return;
 
+            // Сбрасываем настройки, чтобы Viewbox сам всё отмасштабировал
             _mediaPlayer.AspectRatio = null;
             _mediaPlayer.CropGeometry = null;
         }
-
         // ==========================================
         // VOLUME
         // ==========================================
@@ -805,7 +1122,9 @@ ForEach-Object {{
         {
             if (sender is not FrameworkElement element ||
                 element.DataContext is not RecordingItem recording)
+            {
                 return;
+            }
 
             try
             {
@@ -826,7 +1145,9 @@ ForEach-Object {{
         {
             if (sender is not FrameworkElement element ||
                 element.DataContext is not RecordingItem recording)
+            {
                 return;
+            }
 
             var result = MessageBox.Show(
                 $"Удалить эту запись?\n\n{recording.FileName}",
@@ -864,9 +1185,11 @@ ForEach-Object {{
             if (_isRecording || _isSwitchingChannel)
                 return;
 
-            if (!_isLive || string.IsNullOrWhiteSpace(_connectedChannel))
+            if (!_isLive ||
+                string.IsNullOrWhiteSpace(_connectedChannel))
             {
-                MessageBox.Show("Сначала подключись к LIVE-каналу.");
+                MessageBox.Show(
+                    "Сначала подключись к LIVE-каналу.");
                 return;
             }
 
@@ -877,7 +1200,6 @@ ForEach-Object {{
                 _isRecording = true;
 
                 ChannelComboBox.IsEnabled = false;
-                ConnectButton.IsEnabled = false;
                 StartButton.IsEnabled = false;
 
                 _recordingStopwatch.Restart();
@@ -912,7 +1234,7 @@ ForEach-Object {{
         }
 
         // ==========================================
-        // LIVE STATUS
+        // VLC PLAYBACK STATUS
         // ==========================================
 
         private void SetLiveState(bool isLive, string text)
@@ -942,7 +1264,7 @@ ForEach-Object {{
                     : text == "ПОДКЛЮЧЕНИЕ"
                         ? "Ожидание подключения"
                         : text == "ВЫБЕРИ КАНАЛ"
-                            ? "Выбери канал справа"
+                            ? "Нажми на карточку стримера"
                             : "Ожидание трансляции";
             }
 
@@ -1011,9 +1333,6 @@ ForEach-Object {{
                 StopButton.Visibility = Visibility.Collapsed;
 
                 ChannelComboBox.IsEnabled = true;
-                ConnectButton.IsEnabled =
-                    !string.IsNullOrWhiteSpace(GetSelectedChannel());
-
                 StartButton.IsEnabled = _isLive;
 
                 if (mp4File != null)
@@ -1036,9 +1355,9 @@ ForEach-Object {{
                 {
                     StartButton.Visibility = Visibility.Visible;
                     StopButton.Visibility = Visibility.Collapsed;
+
                     ChannelComboBox.IsEnabled = true;
-                    ConnectButton.IsEnabled =
-                        !string.IsNullOrWhiteSpace(GetSelectedChannel());
+                    StartButton.IsEnabled = _isLive;
                 }
 
                 MessageBox.Show(
@@ -1073,8 +1392,10 @@ ForEach-Object {{
 
             _recordingTimer.Stop();
             _indicatorTimer.Stop();
+            _twitchTimer.Stop();
 
-            ConnectButton.IsEnabled = false;
+            _twitchCancellation?.Cancel();
+
             StartButton.IsEnabled = false;
             StopButton.IsEnabled = false;
             ChannelComboBox.IsEnabled = false;
@@ -1132,8 +1453,21 @@ ForEach-Object {{
             }
             finally
             {
+                _twitchCancellation?.Dispose();
+                _twitchCancellation = null;
+
+                _twitchApi?.Dispose();
+                _twitchApi = null;
+
                 _allowClose = true;
-                Close();
+
+                Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (!_isClosing)
+                        return;
+
+                    Close();
+                }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             }
         }
     }

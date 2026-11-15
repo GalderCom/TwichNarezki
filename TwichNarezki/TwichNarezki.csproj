@@ -13,6 +13,13 @@
     <None Remove="Resources\record-svgrepo-com.ico" />
     <None Remove="Resources\start.ico" />
     <None Remove="Resources\stop.ico" />
+    <None Remove="Resources\streamers.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Resources\streamers.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

@@ -8,6 +8,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
+[assembly: System.Windows.Resources.AssemblyAssociatedContentFileAttribute("resources/streamers.json")]
 [assembly: System.Windows.Resources.AssemblyAssociatedContentFileAttribute("libvlc.dll")]
 [assembly: System.Windows.Resources.AssemblyAssociatedContentFileAttribute("libvlc.lib")]
 [assembly: System.Windows.Resources.AssemblyAssociatedContentFileAttribute("libvlccore.dll")]

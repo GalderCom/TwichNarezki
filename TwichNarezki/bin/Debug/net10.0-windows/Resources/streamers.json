@@ -1,0 +1,34 @@
+{
+  "streamers": [
+    {
+      "login": "buster",
+      "displayName": "Buster",
+      "region": "CIS"
+    },
+    {
+      "login": "bratishkinoff",
+      "displayName": "Bratishkinoff",
+      "region": "CIS"
+    },
+    {
+      "login": "evelone2004",
+      "displayName": "Evelone",
+      "region": "CIS"
+    },
+    {
+      "login": "kaicenat",
+      "displayName": "Kai Cenat",
+      "region": "USA"
+    },
+    {
+      "login": "hasanabi",
+      "displayName": "HasanAbi",
+      "region": "USA"
+    },
+    {
+      "login": "jynxzi",
+      "displayName": "Jynxzi",
+      "region": "USA"
+    }
+  ]
+}

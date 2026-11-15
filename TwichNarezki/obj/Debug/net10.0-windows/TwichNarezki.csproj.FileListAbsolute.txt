@@ -1283,3 +1283,5 @@ C:\Users\GalderCom\source\repos\TwichNarezki\TwichNarezki\bin\Debug\net10.0-wind
 C:\Users\GalderCom\source\repos\TwichNarezki\TwichNarezki\bin\Debug\net10.0-windows\SharpVectors.Rendering.Wpf.dll
 C:\Users\GalderCom\source\repos\TwichNarezki\TwichNarezki\bin\Debug\net10.0-windows\SharpVectors.Runtime.Wpf.dll
 C:\Users\GalderCom\source\repos\TwichNarezki\TwichNarezki\bin\Debug\net10.0-windows\SharpVectors.Rendering.Gdi.dll
+C:\Users\GalderCom\source\repos\TwichNarezki\TwichNarezki\obj\Debug\net10.0-windows\TwichNarezki.sourcelink.json
+C:\Users\GalderCom\source\repos\TwichNarezki\TwichNarezki\bin\Debug\net10.0-windows\Resources\streamers.json
