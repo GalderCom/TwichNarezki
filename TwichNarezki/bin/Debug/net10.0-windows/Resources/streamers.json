@@ -6,13 +6,8 @@
       "region": "CIS"
     },
     {
-      "login": "bratishkinoff",
-      "displayName": "Bratishkinoff",
-      "region": "CIS"
-    },
-    {
-      "login": "evelone2004",
-      "displayName": "Evelone",
+      "login": "Dangar",
+      "displayName": "Dangar",
       "region": "CIS"
     },
     {
@@ -29,6 +24,11 @@
       "login": "jynxzi",
       "displayName": "Jynxzi",
       "region": "USA"
+    },
+    {
+      "login": "T2X2",
+      "displayName": "T2X2",
+      "region": "CIS"
     }
   ]
 }

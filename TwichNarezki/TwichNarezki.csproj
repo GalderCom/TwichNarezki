@@ -6,13 +6,15 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+	<ApplicationIcon>Resources\icon.ico</ApplicationIcon>
   </PropertyGroup>
 
-  <ItemGroup>
-    <None Remove="Resources\play.ico" />
-    <None Remove="Resources\record-svgrepo-com.ico" />
-    <None Remove="Resources\start.ico" />
-    <None Remove="Resources\stop.ico" />
+	
+
+	<ItemGroup>
+   
+    <None Remove="Resources\Icon.ico" />
+   
     <None Remove="Resources\streamers.json" />
   </ItemGroup>
 
@@ -37,8 +39,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Resources\play.ico" />
-    <Resource Include="Resources\stop.ico" />
+    <Resource Include="Resources\Icon.ico" />
   </ItemGroup>
 
 </Project>

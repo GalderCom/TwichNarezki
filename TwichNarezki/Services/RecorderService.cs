@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace TwichNarezki.Services
@@ -21,13 +22,55 @@ namespace TwichNarezki.Services
         private const string FfmpegPath =
             @"C:\Program Files\ffmpeg\bin\ffmpeg.exe";
 
-        private static readonly HashSet<string> AllowedChannels =
-            new(StringComparer.OrdinalIgnoreCase)
+        /*  private static readonly HashSet<string> AllowedChannels =
+              new(StringComparer.OrdinalIgnoreCase)
+              {
+                  "t2x2",
+                  "dangar",
+                  "sasvot"
+              };*/
+
+        private static readonly string StreamersJsonPath =
+    Path.Combine(
+        AppContext.BaseDirectory,
+        "Resources",
+        "streamers.json");
+
+        private static HashSet<string> GetAllowedChannels()
+        {
+            if (!File.Exists(StreamersJsonPath))
+                throw new FileNotFoundException(
+                    "Файл streamers.json не найден.",
+                    StreamersJsonPath);
+
+            string json = File.ReadAllText(StreamersJsonPath);
+
+            using JsonDocument document = JsonDocument.Parse(json);
+
+            var channels = new HashSet<string>(
+                StringComparer.OrdinalIgnoreCase);
+
+            if (!document.RootElement.TryGetProperty(
+                "streamers", out JsonElement streamers))
             {
-                "t2x2",
-                "dangar",
-                "sasvot"
-            };
+                throw new InvalidOperationException(
+                    "В streamers.json отсутствует массив streamers.");
+            }
+
+            foreach (JsonElement streamer in streamers.EnumerateArray())
+            {
+                if (streamer.TryGetProperty(
+                    "login", out JsonElement login))
+                {
+                    string? channel = login.GetString();
+
+                    if (!string.IsNullOrWhiteSpace(channel))
+                        channels.Add(channel.Trim());
+                }
+            }
+
+            return channels;
+        }
 
         public bool IsRecording =>
             _process != null && !_process.HasExited;
@@ -38,7 +81,7 @@ namespace TwichNarezki.Services
 
         private string GetChannelFolder(string channel)
         {
-            if (!AllowedChannels.Contains(channel))
+            if (!GetAllowedChannels().Contains(channel))
                 throw new InvalidOperationException(
                     "Этот канал отсутствует в списке разрешённых.");
 
@@ -170,12 +213,23 @@ namespace TwichNarezki.Services
 
             await conversion.WaitForExitAsync();
 
-            if (conversion.ExitCode != 0 ||
-                !File.Exists(mp4File))
+            if (conversion.ExitCode != 0 || !File.Exists(mp4File))
             {
                 throw new InvalidOperationException(
                     "Ошибка создания MP4.");
             }
+
+            // Удаляем исходный TS после успешной конвертации.
+            try
+            {
+                File.Delete(recordingFile);
+            }
+            catch (IOException)
+            {
+                // Если удалить не удалось, MP4 всё равно сохранён.
+            }
+
+            return mp4File;
 
             return mp4File;
         }
@@ -188,7 +242,7 @@ namespace TwichNarezki.Services
         {
             Directory.CreateDirectory(BaseSaveFolder);
 
-            foreach (string channel in AllowedChannels)
+            foreach (string channel in GetAllowedChannels())
             {
                 Directory.CreateDirectory(
                     Path.Combine(BaseSaveFolder, channel));
@@ -250,7 +304,7 @@ namespace TwichNarezki.Services
 
             string channel = Path.GetFileName(directory);
 
-            if (!AllowedChannels.Contains(channel))
+            if (!GetAllowedChannels().Contains(channel))
                 throw new InvalidOperationException(
                     "Неизвестная папка канала.");
 

@@ -18,8 +18,19 @@ namespace TwichNarezki.Services
         private bool _isLive;
         private bool _isSelected;
         private BitmapImage? _avatar;
+        private string _categoryName = "";
 
         public string Login { get; set; } = "";
+        public string CategoryName
+        {
+            get => _categoryName;
+            set
+            {
+                if (_categoryName == value) return;
+                _categoryName = value ?? "";
+                OnPropertyChanged(nameof(CategoryName));
+            }
+        }
         public string DisplayName { get; set; } = "";
 
         public bool IsLive
@@ -83,12 +94,11 @@ namespace TwichNarezki.Services
         private readonly SemaphoreSlim _tokenLock = new(1, 1);
 
         public async Task InitializeAsync(
-            ObservableCollection<StreamerInfo> streamers,
-            CancellationToken cancellationToken = default)
+      ObservableCollection<StreamerInfo> streamers,
+      CancellationToken cancellationToken = default)
         {
             await EnsureTokenAsync(cancellationToken);
 
-            // Получаем настоящие аватарки каналов.
             foreach (var group in streamers.Chunk(100))
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -107,18 +117,18 @@ namespace TwichNarezki.Services
                         cancellationToken),
                     cancellationToken: cancellationToken);
 
-                if (!json.RootElement.TryGetProperty(
-                    "data", out var data))
+                if (!json.RootElement.TryGetProperty("data", out var data))
                     continue;
+
+                var avatarTasks = new List<Task<(StreamerInfo Streamer, BitmapImage? Avatar)>>();
+
+                using var semaphore = new SemaphoreSlim(6);
 
                 foreach (var user in data.EnumerateArray())
                 {
-                    string login = user.GetProperty("login")
-                        .GetString() ?? "";
-
+                    string login = user.GetProperty("login").GetString() ?? "";
                     string avatarUrl = user.GetProperty(
                         "profile_image_url").GetString() ?? "";
-
                     string displayName = user.GetProperty(
                         "display_name").GetString() ?? login;
 
@@ -131,9 +141,31 @@ namespace TwichNarezki.Services
                         continue;
 
                     streamer.DisplayName = displayName;
-                    streamer.Avatar = await LoadAvatarAsync(
-                        avatarUrl,
-                        cancellationToken);
+
+                    avatarTasks.Add(Task.Run(async () =>
+                    {
+                        await semaphore.WaitAsync(cancellationToken);
+
+                        try
+                        {
+                            BitmapImage? avatar = await LoadAvatarAsync(
+                                avatarUrl,
+                                cancellationToken);
+
+                            return (streamer, avatar);
+                        }
+                        finally
+                        {
+                            semaphore.Release();
+                        }
+                    }, cancellationToken));
+                }
+
+                var results = await Task.WhenAll(avatarTasks);
+
+                foreach (var result in results)
+                {
+                    result.Streamer.Avatar = result.Avatar;
                 }
             }
         }
@@ -144,7 +176,7 @@ namespace TwichNarezki.Services
         {
             await EnsureTokenAsync(cancellationToken);
 
-            var liveLogins = new HashSet<string>(
+            var liveCategories = new Dictionary<string, string>(
                 StringComparer.OrdinalIgnoreCase);
 
             foreach (var group in streamers.Chunk(100))
@@ -175,14 +207,23 @@ namespace TwichNarezki.Services
                     string login = stream.GetProperty(
                         "user_login").GetString() ?? "";
 
-                    liveLogins.Add(login);
+                    string category = stream.TryGetProperty(
+                        "game_name", out var gameName)
+                            ? gameName.GetString() ?? ""
+                            : "";
+
+                    liveCategories[login] = category;
                 }
             }
 
-            // Если канала нет в ответе Twitch, он OFFLINE.
+            // Канал отсутствует в ответе Twitch — он OFFLINE.
             foreach (var streamer in streamers)
             {
-                streamer.IsLive = liveLogins.Contains(streamer.Login);
+                streamer.IsLive = liveCategories.ContainsKey(streamer.Login);
+                streamer.CategoryName = liveCategories.TryGetValue(
+                    streamer.Login, out string? category)
+                        ? category
+                        : "";
             }
         }
 

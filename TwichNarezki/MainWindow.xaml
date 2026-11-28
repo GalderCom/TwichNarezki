@@ -9,9 +9,12 @@
         Background="#F4F5F8"
         FontFamily="Segoe UI"
         Closing="Window_Closing"
-        xmlns:hc="https://handyorg.github.io/handycontrol">
+        xmlns:hc="https://handyorg.github.io/handycontrol"
+        xmlns:local="clr-namespace:TwichNarezki">
 
     <Window.Resources>
+
+        <local:RecordingThumbnailConverter x:Key="RecordingThumbnailConverter"/>
 
         <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
 
@@ -141,12 +144,27 @@
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Top">
-                    <Button Content="🏠  Главная" Style="{StaticResource NavButton}" Background="#EAEAFF" Foreground="#5B4BCE"/>
-                    <Button Content="📡  Каналы" Style="{StaticResource NavButton}"/>
-                    <Button Content="🎬  Записи" Style="{StaticResource NavButton}"/>
-                    <Button Content="✂  Сегментация" Style="{StaticResource NavButton}"/>
-                    <Button Content="🛡  Цензура" Style="{StaticResource NavButton}"/>
-                    <Button Content="▶  YouTube" Style="{StaticResource NavButton}"/>
+                    <Button x:Name="MainNavButton" Content="🏠  Главная"
+        Style="{StaticResource NavButton}"
+        Background="#EAEAFF"
+        Foreground="#5B4BCE"
+        Click="MainNav_Click"/>
+
+                    <Button Content="📡  Каналы"
+        Style="{StaticResource NavButton}"/>
+
+                    <Button x:Name="RecordingsNavButton" Content="🎬  Записи"
+        Style="{StaticResource NavButton}"
+        Click="RecordingsNav_Click"/>
+
+                    <Button Content="✂  Сегментация"
+        Style="{StaticResource NavButton}"/>
+
+                    <Button Content="🛡  Цензура"
+        Style="{StaticResource NavButton}"/>
+
+                    <Button Content="▶  YouTube"
+        Style="{StaticResource NavButton}"/>
                 </StackPanel>
 
                 <Button Content="⚙  Настройки" Style="{StaticResource NavButton}" DockPanel.Dock="Bottom" Margin="0"/>
@@ -244,6 +262,24 @@
                 <Border Style="{StaticResource CardBorder}">
                     <StackPanel>
                         <TextBlock Text="⚡ Быстрые действия" FontSize="16" FontWeight="SemiBold" Foreground="#252538" Margin="0,0,0,15"/>
+
+                        <Button x:Name="ConnectTwitchButton"
+        Background="#7057D9"
+        Foreground="White"
+        BorderThickness="0"
+        Padding="12"
+        Margin="0,0,0,8"
+        Cursor="Hand"
+        Click="ConnectTwitch_Click">
+                            <TextBlock Text="🔗  Подключить Twitch"/>
+                        </Button>
+
+                        <TextBlock x:Name="EventSubStatusText"
+           Text="Twitch не авторизован"
+           Foreground="#88889A"
+           FontSize="11"
+           TextWrapping="Wrap"
+           Margin="0,0,0,12"/>
                         <Button Background="#F4F5F8" Foreground="#252538" BorderThickness="0" Padding="12" Margin="0,0,0,8" Cursor="Hand">
                             <TextBlock Text="✂  Сегментировать запись"/>
                         </Button>
@@ -260,13 +296,13 @@
         </ScrollViewer>
 
         <!-- ЦЕНТРАЛЬНАЯ ОБЛАСТЬ -->
-        <Grid Grid.Column="1" Margin="30,20,30,20">
+        <Grid x:Name="MainContent" Grid.Column="1" Margin="30,20,30,20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
+
             </Grid.RowDefinitions>
 
             <!-- ЗАГОЛОВОК -->
@@ -309,7 +345,6 @@
 
                 <!-- Внутренний контейнер, в котором будет видео -->
                 <Border Background="Black" 
-                        CornerRadius="16" 
                         ClipToBounds="True">
 
                     <Border.OpacityMask>
@@ -324,11 +359,14 @@
                     </Border.OpacityMask>
 
                     <Grid>
-              
+
                         <vlc:VideoView x:Name="LiveVideo"
                                        HorizontalAlignment="Stretch"
                                        VerticalAlignment="Stretch"
-                                       Margin="-2" BorderThickness="10,10,10,10" ClipToBounds="True"
+                                       Margin="-2"
+                                       BorderThickness="10,10,10,10"
+                                       ClipToBounds="True" 
+                                       Foreground="Black"
                                        />
 
                         <TextBlock x:Name="OfflineMessage"
@@ -344,74 +382,318 @@
                 </Border>
             </Border>
 
-            <!-- ГРОМКОСТЬ -->
+            <!-- КАТЕГОРИЯ TWITCH И УПРАВЛЕНИЕ ВИДЕО -->
             <Grid Grid.Row="3" Margin="0,0,0,15">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Border x:Name="VolumePanel" Background="#252538" CornerRadius="12" Padding="12,8" Margin="0,0,8,0" Visibility="Collapsed">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock Text="Громкость" Foreground="White" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                            <Slider x:Name="VolumeSlider" Width="120" Minimum="0" Maximum="100" Value="100" VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged"/>
-                            <TextBlock x:Name="VolumePercent" Text="100%" Foreground="White" FontSize="12" Width="38" TextAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                        </StackPanel>
-                    </Border>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
 
-                    <Border Background="#7057D9" CornerRadius="10" Width="36" Height="36" ClipToBounds="True">
-                        <Button x:Name="VolumeButton" Background="Transparent" Foreground="White" BorderThickness="0" Cursor="Hand" Click="VolumeButton_Click" ToolTip="Громкость">
-                            <TextBlock x:Name="VolumeIcon" Text="🔊" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <!-- Название категории текущего эфира Twitch -->
+                <Button x:Name="StreamCategoryButton"
+                        Grid.Column="0"
+                        Content="Без категории"
+                        Visibility="Collapsed"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center"
+                        Background="#7057D9"
+                        Foreground="White"
+                        FontSize="12"
+                        FontWeight="SemiBold"
+                        Padding="12,7"
+                        Margin="0"
+                        BorderThickness="0"
+                        Cursor="Arrow"
+                        IsHitTestVisible="False">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{TemplateBinding Background}"
+                                    CornerRadius="8"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"/>
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center">
+
+                    <!-- КНОПКА ПАУЗЫ -->
+                    <Border Background="#7057D9"
+                CornerRadius="10"
+                Width="36"
+                Height="36"
+                Margin="0,0,8,0">
+
+                        <Button x:Name="PauseButton"
+                    Background="Transparent"
+                    Foreground="White"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    Click="PauseButton_Click"
+                    ToolTip="Пауза">
+
+                            <TextBlock x:Name="PauseIcon"
+                           Text="Ⅱ"
+                           FontSize="20"
+                           FontWeight="Bold"/>
                         </Button>
                     </Border>
+
+                    <!-- ПАНЕЛЬ ГРОМКОСТИ -->
+                    <Border x:Name="VolumePanel"
+                Visibility="Collapsed"
+                Background="#252535"
+                CornerRadius="8"
+                Padding="10"
+                Margin="5">
+
+                        <StackPanel Orientation="Horizontal"
+                        VerticalAlignment="Center">
+
+                            <Slider x:Name="VolumeSlider"
+                        Width="110"
+                        Minimum="0"
+                        Maximum="100"
+                        Value="100"
+                        VerticalAlignment="Center"
+                        ValueChanged="VolumeSlider_ValueChanged"/>
+
+                            <TextBlock x:Name="VolumePercent"
+                           Text="100%"
+                           Foreground="White"
+                           Width="42"
+                           Margin="8,0,0,0"
+                           VerticalAlignment="Center"
+                           TextAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- КНОПКА ГРОМКОСТИ -->
+                    <Border Background="#7057D9"
+                CornerRadius="10"
+                Width="36"
+                Height="36">
+
+                        <Button x:Name="VolumeButton"
+                    Background="Transparent"
+                    Foreground="White"
+                    BorderThickness="0"
+                    Cursor="Hand"
+                    Click="VolumeButton_Click"
+                    ToolTip="Громкость">
+
+                            <TextBlock x:Name="VolumeIcon"
+                           Text="🔊"
+                           FontSize="18"/>
+                        </Button>
+                    </Border>
+
                 </StackPanel>
             </Grid>
-
-            <!-- ПОСЛЕДНИЕ ЗАПИСИ -->
-            <Border Grid.Row="4" Style="{StaticResource CardBorder}" Margin="0" VerticalAlignment="Stretch">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <Grid Grid.Row="0" Margin="0,0,0,12">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🕒 Последние записи" FontSize="18" FontWeight="SemiBold" Foreground="#252538"/>
-                            <TextBlock x:Name="RecordingsCount" Text="(0)" FontSize="13" Foreground="#88889A" VerticalAlignment="Center" Margin="8,2,0,0"/>
-                        </StackPanel>
-                        <Button Content="Обновить ↻" HorizontalAlignment="Right" Background="Transparent" Foreground="#7057D9" BorderThickness="0" Cursor="Hand" Click="RefreshRecordings_Click"/>
-                    </Grid>
-
-                    <TextBlock Grid.Row="0" x:Name="EmptyRecordingsText" Text="Пока нет сохранённых записей" Foreground="#9999A8" FontSize="13" Margin="0,35,0,8" Visibility="Visible"/>
-
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl x:Name="RecordingsList">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Background="#F4F5F8" CornerRadius="9" Padding="10" Margin="0,0,0,7">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding FileName, Mode=OneWay}" FontSize="13" FontWeight="SemiBold" Foreground="#252538" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock FontSize="11" Foreground="#88889A" Margin="0,3,0,0">
-                                                    <Run Text="{Binding DisplayDate, Mode=OneWay}"/>
-                                                    <Run Text="  •  "/>
-                                                    <Run Text="{Binding DisplaySize, Mode=OneWay}"/>
-                                                </TextBlock>
-                                            </StackPanel>
-
-                                            <Button Grid.Column="1" Content="Открыть" Click="OpenRecording_Click" Background="#EAEAFF" Foreground="#5B4BCE" BorderThickness="0" Padding="10,7" Margin="8,0,5,0" Cursor="Hand"/>
-                                            <Button Grid.Column="2" Content="Удалить" Click="DeleteRecording_Click" Background="#FCEAEA" Foreground="#C04444" BorderThickness="0" Padding="10,7" Cursor="Hand"/>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-                </Grid>
-            </Border>
         </Grid>
+
+
+        <!-- СТРАНИЦА ЗАПИСЕЙ: ОТДЕЛЬНАЯ ГОРИЗОНТАЛЬНАЯ ЛЕНТА ДЛЯ КАЖДОГО СТРИМЕРА -->
+        <Grid x:Name="RecordingsPage"
+              Grid.Column="1"
+              Margin="30,20,30,20"
+              Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Margin="0,0,0,18">
+                <DockPanel LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Left">
+                        <TextBlock Text="Избранные клипы"
+                                   FontSize="30"
+                                   FontWeight="Bold"
+                                   Foreground="#252538"/>
+                        <TextBlock Text="Записи сгруппированы по стримерам"
+                                   FontSize="14"
+                                   Foreground="#88889A"
+                                   Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="RecordingsCount" Text="(0)"
+                                   Foreground="#88889A" FontSize="13"
+                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
+                        <Button Content="↻  Обновить"
+                                Style="{StaticResource SecondaryButton}"
+                                Padding="12,7" Margin="0"
+                                Click="RefreshRecordings_Click"/>
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+
+            <Grid Grid.Row="1">
+                <TextBlock x:Name="EmptyRecordingsText"
+                           Text="Пока нет сохранённых трансляций. Начните запись — и она появится здесь."
+                           Foreground="#88889A" FontSize="14"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           TextAlignment="Center" Visibility="Visible"/>
+
+                <ScrollViewer VerticalScrollBarVisibility="Visible"
+                              HorizontalScrollBarVisibility="Disabled"
+                              CanContentScroll="False"
+                              PanningMode="VerticalOnly"
+                              Focusable="True">
+                    <ItemsControl x:Name="RecordingsList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="White" CornerRadius="14"
+                                        Padding="12" Margin="0,0,0,16">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="142"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Аватар и имя стримера -->
+                                        <Border Grid.Column="0" Background="#7655DF"
+                                                CornerRadius="10" Margin="0,0,12,0"
+                                                MinHeight="174">
+                                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                <Grid Width="64" Height="64" Margin="0,0,0,10">
+                                                    <Border Background="#FFFFFF" CornerRadius="32">
+                                                        <TextBlock Text="{Binding StreamerInitial}"
+                                                                   Foreground="#7655DF" FontSize="22"
+                                                                   FontWeight="Bold" HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <Image Source="{Binding StreamerAvatar}" Stretch="UniformToFill">
+                                                        <Image.Clip>
+                                                            <EllipseGeometry Center="32,32" RadiusX="32" RadiusY="32"/>
+                                                        </Image.Clip>
+                                                    </Image>
+                                                </Grid>
+                                                <TextBlock Text="{Binding StreamerName}"
+                                                           Foreground="White" FontSize="15"
+                                                           FontWeight="Bold" TextAlignment="Center"
+                                                           TextWrapping="Wrap" Margin="6,0,6,0"/>
+                                                <TextBlock Text="{Binding Recordings.Count, StringFormat={}{0} записей}"
+                                                           Foreground="#E9E2FF" FontSize="11"
+                                                           Margin="0,5,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- Горизонтальная лента записей и подсказки-стрелки -->
+                                        <Grid Grid.Column="1" ClipToBounds="True">
+                                            <ScrollViewer HorizontalScrollBarVisibility="Visible"
+                                                      VerticalScrollBarVisibility="Disabled"
+                                                      CanContentScroll="False"
+                                                      PanningMode="HorizontalOnly"
+                                                      PreviewMouseWheel="StreamerRecordings_PreviewMouseWheel"
+                                                      ScrollChanged="StreamerRecordings_ScrollChanged"
+                                                      Loaded="StreamerRecordings_Loaded"
+                                                      Focusable="True">
+                                                <ItemsControl ItemsSource="{Binding Recordings}"
+                                                          VerticalAlignment="Center">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal"/>
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border Width="226" Background="#F5F5FA"
+                                                                CornerRadius="10" Margin="0,0,12,0"
+                                                                Padding="8">
+                                                                <StackPanel>
+                                                                    <Border Height="126" CornerRadius="7"
+                                                                        Background="#242436" ClipToBounds="True">
+                                                                        <Grid>
+                                                                            <TextBlock Text="НЕТ СКРИНШОТА"
+                                                                                   Foreground="#B8B8C8" FontSize="10"
+                                                                                   FontWeight="SemiBold"
+                                                                                   HorizontalAlignment="Center"
+                                                                                   VerticalAlignment="Center"/>
+                                                                            <Image Source="{Binding Recording.FilePath, Converter={StaticResource RecordingThumbnailConverter}}"
+                                                                               Stretch="UniformToFill"/>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                    <TextBlock Text="{Binding Recording.FileName}"
+                                                                           FontSize="12" FontWeight="SemiBold"
+                                                                           Foreground="#252538" Margin="2,8,2,0"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTip="{Binding Recording.FileName}"/>
+                                                                    <TextBlock Text="{Binding Recording.DisplayDate}"
+                                                                           FontSize="10" Foreground="#88889A"
+                                                                           Margin="2,3,2,7"/>
+                                                                    <DockPanel LastChildFill="False">
+                                                                        <TextBlock Text="{Binding Recording.DisplaySize}"
+                                                                               FontSize="10" Foreground="#77778A"
+                                                                               VerticalAlignment="Center"/>
+                                                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                                            <Button Content="▶" Tag="{Binding Recording}"
+                                                                                Width="30" Height="27" Padding="0"
+                                                                                Background="#EAE7FF" Foreground="#6554D9"
+                                                                                BorderThickness="0" Cursor="Hand"
+                                                                                Click="OpenRecording_Click"/>
+                                                                            <Button Content="✕" Tag="{Binding Recording}"
+                                                                                Width="30" Height="27" Padding="0"
+                                                                                Margin="5,0,0,0"
+                                                                                Background="#FCEAEA" Foreground="#C74747"
+                                                                                BorderThickness="0" Cursor="Hand"
+                                                                                Click="DeleteRecording_Click"/>
+                                                                        </StackPanel>
+                                                                    </DockPanel>
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </ScrollViewer>
+
+                                            <Button Content="‹" Tag="Left"
+                                                    Width="38" Height="52"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                    Margin="5,0,0,0" Padding="0"
+                                                    FontSize="30" FontWeight="Bold"
+                                                    Background="#EDE8FF" Foreground="#6548D7"
+                                                    BorderThickness="0" Cursor="Hand"
+                                                    Click="StreamerRecordingsArrow_Click"
+                                                    Visibility="Collapsed" Panel.ZIndex="5">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border Background="{TemplateBinding Background}" CornerRadius="19" Opacity="0.96">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                            <Button Content="›" Tag="Right"
+                                                    Width="38" Height="52"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                    Margin="0,0,5,0" Padding="0"
+                                                    FontSize="30" FontWeight="Bold"
+                                                    Background="#EDE8FF" Foreground="#6548D7"
+                                                    BorderThickness="0" Cursor="Hand"
+                                                    Click="StreamerRecordingsArrow_Click"
+                                                    Visibility="Visible" Panel.ZIndex="5">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border Background="{TemplateBinding Background}" CornerRadius="19" Opacity="0.96">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
     </Grid>
 </Window>

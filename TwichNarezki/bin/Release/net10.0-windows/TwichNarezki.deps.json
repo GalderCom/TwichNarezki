@@ -1,0 +1,103 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "TwichNarezki/1.0.0": {
+        "dependencies": {
+          "LibVLCSharp.WPF": "3.10.2",
+          "SharpVectors": "1.8.6"
+        },
+        "runtime": {
+          "TwichNarezki.dll": {}
+        }
+      },
+      "LibVLCSharp/3.10.2": {
+        "runtime": {
+          "lib/net10.0/LibVLCSharp.dll": {
+            "assemblyVersion": "3.10.2.0",
+            "fileVersion": "3.10.2.0"
+          }
+        }
+      },
+      "LibVLCSharp.WPF/3.10.2": {
+        "dependencies": {
+          "LibVLCSharp": "3.10.2"
+        },
+        "runtime": {
+          "lib/net6.0-windows7.0/LibVLCSharp.WPF.dll": {
+            "assemblyVersion": "3.10.2.0",
+            "fileVersion": "3.10.2.0"
+          }
+        }
+      },
+      "SharpVectors/1.8.6": {
+        "runtime": {
+          "lib/net10.0-windows7.0/SharpVectors.Converters.Wpf.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Core.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Css.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Dom.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Model.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Rendering.Gdi.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Rendering.Wpf.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          },
+          "lib/net10.0-windows7.0/SharpVectors.Runtime.Wpf.dll": {
+            "assemblyVersion": "1.8.5.0",
+            "fileVersion": "1.8.5.0"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "TwichNarezki/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "LibVLCSharp/3.10.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-WNLHBIK5QcOH0kNGBGupKC9Ds3hksPthHyp6ueE8zG5Hy/6EBwAU0BbMqukBCdLatCOY+V9DYHDwSVSXSmPGSA==",
+      "path": "libvlcsharp/3.10.2",
+      "hashPath": "libvlcsharp.3.10.2.nupkg.sha512"
+    },
+    "LibVLCSharp.WPF/3.10.2": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-jV7ThQIwaQxuLPLNWb1z7+qOGh6ctg/lBF5hVPfu+s+xI5HvtFEvCiYb8a88rEEd/g5WI/Llhy7ipeicAL5gsw==",
+      "path": "libvlcsharp.wpf/3.10.2",
+      "hashPath": "libvlcsharp.wpf.3.10.2.nupkg.sha512"
+    },
+    "SharpVectors/1.8.6": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-XXeffdyM6CRwW7n7RhNOwhmwnpJHZY1TjVmEQIzrd9xoJHZyDOXQA8gAw7tbI4iXnpezFD7XNuAuC0MhrOBrhA==",
+      "path": "sharpvectors/1.8.6",
+      "hashPath": "sharpvectors.1.8.6.nupkg.sha512"
+    }
+  }
+}
