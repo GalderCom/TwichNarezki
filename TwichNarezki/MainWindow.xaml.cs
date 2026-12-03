@@ -84,8 +84,10 @@ namespace TwichNarezki
         private bool _allowClose;
         private bool _indicatorVisible;
         private bool _isInitialized;
+        private string? _selectedRecordingPath;
+        private RecordingTimelineEditorView? _timelineEditor;
         private bool _isSwitchingChannel;
-
+        private readonly SegmentedRecordingService _segmentedRecorder = new();
         public MainWindow()
         {
             InitializeComponent();
@@ -447,8 +449,12 @@ namespace TwichNarezki
                             UpdateStreamCategory(update.ChannelLogin, update.CategoryName);
                         }
 
-                        // Записываем изменение только во время записи.
-                        if (_isRecording)
+                        // Разметку меняем только для того канала, который сейчас записывается.
+                        if (_isRecording &&
+                            string.Equals(
+                                update.ChannelLogin,
+                                _connectedChannel,
+                                StringComparison.OrdinalIgnoreCase))
                         {
                             _timeline.AddChannelUpdate(update);
                         }
@@ -1272,7 +1278,7 @@ ForEach-Object {{
                 $"https://www.twitch.tv/{channel}");
 
             // Качество только для просмотра VLC.
-            startInfo.ArgumentList.Add("720p60");
+            startInfo.ArgumentList.Add("best");
 
             var process = new Process
             {
@@ -1818,6 +1824,58 @@ ForEach-Object {{
             }
         }
 
+        private void EditRecording_Click(
+      object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement element ||
+                element.Tag is not RecordingItem recording)
+                return;
+
+            OpenTimelineEditor(recording.FilePath);
+        }
+
+        private void OpenTimelineEditor(string videoPath)
+        {
+            try
+            {
+                if (!File.Exists(videoPath))
+                {
+                    MessageBox.Show("Файл записи не найден.");
+                    return;
+                }
+
+                _selectedRecordingPath = videoPath;
+
+                var timeline = _timeline.Load(videoPath);
+
+                _timelineEditor = new RecordingTimelineEditorView(
+         videoPath,
+         timeline,
+         _timeline);
+
+                _timelineEditor.RequestClose += (_, _) =>
+                {
+                    _timelineEditor = null;
+                    SegmentationHost.Content = null;
+                    ShowRecordingsPage();
+                };
+
+                SegmentationHost.Content = _timelineEditor;
+
+
+                MainContent.Visibility = Visibility.Collapsed;
+                RecordingsPage.Visibility = Visibility.Collapsed;
+                SegmentationPage.Visibility = Visibility.Visible;
+
+                SetSegmentationNavigation();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Ошибка редактора: {ex.Message}");
+            }
+        }
+
+
         private void DeleteRecording_Click(
             object sender, RoutedEventArgs e)
         {
@@ -1844,6 +1902,10 @@ ForEach-Object {{
                 string thumbnailPath = Path.ChangeExtension(recording.FilePath, ".jpg");
                 if (File.Exists(thumbnailPath))
                     File.Delete(thumbnailPath);
+
+                string timelinePath = RecordingTimelineService.GetTimelinePath(recording.FilePath);
+                if (File.Exists(timelinePath))
+                    File.Delete(timelinePath);
 
                 RefreshRecordings();
 
@@ -1881,9 +1943,13 @@ ForEach-Object {{
             {
                 _recorder.StartRecording(_connectedChannel);
 
-                // Начинаем отсчёт времени для JSON-разметки.
-                _timeline.StartRecording(_connectedChannel);
+                // Начинаем временную шкалу с текущей категории канала.
+                string initialCategory = _streamers.FirstOrDefault(s =>
+                    s.Login.Equals(_connectedChannel, StringComparison.OrdinalIgnoreCase))
+                    ?.CategoryName ?? "Без категории";
 
+                _timeline.StartRecording(_connectedChannel, initialCategory);
+                _timeline.StartAutosave(_recorder.CurrentFile!, 15);
                 _isRecording = true;
 
                 ChannelComboBox.IsEnabled = false;
@@ -2024,13 +2090,9 @@ ForEach-Object {{
                 {
                     try
                     {
-                        string? jsonFile =
-                            await _timeline.SaveAsync(mp4File);
-
-                        RecordingInfo.Text =
-                            jsonFile != null
-                                ? "Видео и разметка успешно сохранены"
-                                : "MP4 сохранён";
+                        await _timeline.SaveAsync(
+                                 mp4File,
+                                 _recordingStopwatch.Elapsed);
                     }
                     catch (Exception timelineException)
                     {
@@ -2065,7 +2127,7 @@ ForEach-Object {{
                 {
                     MessageBox.Show(
                         $"Видео сохранено:\n{mp4File}\n\n" +
-                        $"Разметка: {Path.ChangeExtension(mp4File, ".json")}",
+                        $"Разметка: {RecordingTimelineService.GetTimelinePath(mp4File)}",
                         "Готово",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
@@ -2122,12 +2184,16 @@ ForEach-Object {{
             RecordingsNavButton.Foreground = recordingsSelected
                 ? new SolidColorBrush(Color.FromRgb(91, 75, 206))
                 : new SolidColorBrush(Color.FromRgb(90, 90, 106));
+
+            SegmentationNavButton.Background = Brushes.Transparent;
+            SegmentationNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
         }
 
         private void MainNav_Click(object sender, RoutedEventArgs e)
         {
             MainContent.Visibility = Visibility.Visible;
             RecordingsPage.Visibility = Visibility.Collapsed;
+            SegmentationPage.Visibility = Visibility.Collapsed;
             SetActiveNavigation(recordingsSelected: false);
         }
 
@@ -2135,9 +2201,54 @@ ForEach-Object {{
         {
             MainContent.Visibility = Visibility.Collapsed;
             RecordingsPage.Visibility = Visibility.Visible;
+            SegmentationPage.Visibility = Visibility.Collapsed;
             SetActiveNavigation(recordingsSelected: true);
 
             RefreshRecordings();
+        }
+
+        private void SegmentationNav_Click(object sender, RoutedEventArgs e)
+        {
+            // Если запись идёт — открываем именно текущий TS.
+            if (_isRecording &&
+                !string.IsNullOrWhiteSpace(_recorder.CurrentFile) &&
+                File.Exists(_recorder.CurrentFile))
+            {
+                OpenTimelineEditor(_recorder.CurrentFile);
+                return;
+            }
+
+            // Иначе открываем последнюю готовую запись.
+            var latest = _recorder.GetRecordings()
+                .OrderByDescending(r => r.CreatedAt)
+                .FirstOrDefault();
+
+            if (latest == null)
+            {
+                MessageBox.Show("Пока нет записей.");
+                return;
+            }
+
+            OpenTimelineEditor(latest.FilePath);
+        }
+
+        private void ShowRecordingsPage()
+        {
+            SegmentationPage.Visibility = Visibility.Collapsed;
+            MainContent.Visibility = Visibility.Collapsed;
+            RecordingsPage.Visibility = Visibility.Visible;
+            SetActiveNavigation(recordingsSelected: true);
+            RefreshRecordings();
+        }
+
+        private void SetSegmentationNavigation()
+        {
+            MainNavButton.Background = Brushes.Transparent;
+            MainNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            RecordingsNavButton.Background = Brushes.Transparent;
+            RecordingsNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            SegmentationNavButton.Background = new SolidColorBrush(Color.FromRgb(234, 234, 255));
+            SegmentationNavButton.Foreground = new SolidColorBrush(Color.FromRgb(91, 75, 206));
         }
         private async void Window_Closing(
             object? sender,
@@ -2167,18 +2278,33 @@ ForEach-Object {{
             {
                 if (_isRecording)
                 {
+                    _recordingStopwatch.Stop();
+
                     try
                     {
-                        await _recorder.StopRecordingAsync()
+                        string? closingMp4 = await _recorder.StopRecordingAsync()
                             .WaitAsync(TimeSpan.FromSeconds(15));
+
+                        if (!string.IsNullOrWhiteSpace(closingMp4))
+                        {
+                            await _timeline.SaveAsync(
+                                closingMp4,
+                                _recordingStopwatch.Elapsed);
+                        }
+                        else
+                        {
+                            _timeline.CancelRecording();
+                        }
                     }
                     catch (TimeoutException)
                     {
+                        _timeline.CancelRecording();
                         Debug.WriteLine(
                             "Остановка записи превысила 15 секунд.");
                     }
                     catch (Exception ex)
                     {
+                        _timeline.CancelRecording();
                         Debug.WriteLine(
                             $"Ошибка остановки записи при закрытии: {ex.Message}");
                     }

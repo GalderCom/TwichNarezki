@@ -157,8 +157,9 @@
         Style="{StaticResource NavButton}"
         Click="RecordingsNav_Click"/>
 
-                    <Button Content="✂  Сегментация"
-        Style="{StaticResource NavButton}"/>
+                    <Button x:Name="SegmentationNavButton" Content="✂  Сегментация"
+        Style="{StaticResource NavButton}"
+        Click="SegmentationNav_Click"/>
 
                     <Button Content="🛡  Цензура"
         Style="{StaticResource NavButton}"/>
@@ -631,6 +632,13 @@
                                                                                FontSize="10" Foreground="#77778A"
                                                                                VerticalAlignment="Center"/>
                                                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                                            <Button Content="✎" Tag="{Binding Recording}"
+                                                                                Width="30" Height="27" Padding="0"
+                                                                                Margin="0,0,5,0"
+                                                                                Background="#E8F2FF" Foreground="#3975B8"
+                                                                                BorderThickness="0" Cursor="Hand"
+                                                                                ToolTip="Открыть таймлайн категорий"
+                                                                                Click="EditRecording_Click"/>
                                                                             <Button Content="▶" Tag="{Binding Recording}"
                                                                                 Width="30" Height="27" Padding="0"
                                                                                 Background="#EAE7FF" Foreground="#6554D9"
@@ -693,6 +701,26 @@
                     </ItemsControl>
                 </ScrollViewer>
             </Grid>
+        </Grid>
+
+        <!-- ВСТРОЕННАЯ СТРАНИЦА СЕГМЕНТАЦИИ -->
+        <Grid x:Name="SegmentationPage"
+              Grid.Column="1"
+              Margin="30,20,30,20"
+              Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <StackPanel Grid.Row="0" Margin="0,0,0,16">
+                <TextBlock Text="Сегментация" FontSize="30" FontWeight="Bold" Foreground="#252538"/>
+                <TextBlock Text="Просмотр категорийных отрезков записи" FontSize="14" Foreground="#88889A" Margin="0,5,0,0"/>
+            </StackPanel>
+            <ContentControl x:Name="SegmentationHost" Grid.Row="1">
+                <TextBlock Text="Откройте любую запись и нажмите ✎, чтобы загрузить её таймлайн."
+                           FontSize="15" Foreground="#88889A"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </ContentControl>
         </Grid>
 
     </Grid>
