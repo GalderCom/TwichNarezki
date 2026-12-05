@@ -9,6 +9,7 @@
         Background="#F4F5F8"
         FontFamily="Segoe UI"
         Closing="Window_Closing"
+        
         xmlns:hc="https://handyorg.github.io/handycontrol"
         xmlns:local="clr-namespace:TwichNarezki">
 
@@ -150,8 +151,8 @@
         Foreground="#5B4BCE"
         Click="MainNav_Click"/>
 
-                    <Button Content="📡  Каналы"
-        Style="{StaticResource NavButton}"/>
+                    <Button  Content="📡  Каналы" 
+        Style="{StaticResource NavButton}" Click="ChanelNavButton"/>
 
                     <Button x:Name="RecordingsNavButton" Content="🎬  Записи"
         Style="{StaticResource NavButton}"

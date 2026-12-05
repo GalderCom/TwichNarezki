@@ -2232,6 +2232,44 @@ ForEach-Object {{
             OpenTimelineEditor(latest.FilePath);
         }
 
+
+        private async void ChanelNavButton(object sender, RoutedEventArgs e)
+        {
+            await TestAIAnalysisAsync();
+        }
+        private async Task TestAIAnalysisAsync()
+        {
+            try
+            {
+                var ai = new AIAnalysisService();
+
+                bool available = await new AIModelManager().IsAvailableAsync();
+
+                if (!available)
+                {
+                    MessageBox.Show("Ollama не запущена!");
+                    return;
+                }
+
+                var result = await ai.AnalyzeSpeechAsync(
+                    "ДА КАК Я ЭТО ВЫИГРАЛ?!");
+
+                MessageBox.Show(
+                    $"Событие: {result.EventType}\n" +
+                    $"Эмоция: {result.Emotion}\n" +
+                    $"Интересность: {result.InterestScore}/100\n" +
+                    $"Описание: {result.Description}\n" +
+                    $"Название клипа: {result.ClipTitle}",
+                    "Результат AI-анализа");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.ToString(),
+                    "Ошибка AI-анализа");
+            }
+        }
+
         private void ShowRecordingsPage()
         {
             SegmentationPage.Visibility = Visibility.Collapsed;
@@ -2520,5 +2558,9 @@ ForEach-Object {{
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
             => throw new NotSupportedException();
+
+
+       
+
     }
 }
