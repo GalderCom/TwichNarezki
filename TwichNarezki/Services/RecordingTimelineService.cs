@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using static TwichNarezki.Services.RecordingTimelineService;
 
 namespace TwichNarezki.Services;
 
@@ -23,6 +24,8 @@ public sealed class RecordingTimelineSegment
 
 public sealed class RecordingTimelineDocument
 {
+
+    public List<AIHighlightSegment> AIHighlights { get; set; } = new();
     public string ChannelLogin { get; set; } = "";
     public string VideoPath { get; set; } = "";
     public DateTime StartedAt { get; set; }
@@ -162,8 +165,25 @@ public sealed class RecordingTimelineService
                 ColorHex = GetCategoryColor(category)
             });
 
+
+
             _current.DurationSeconds = elapsed;
         }
+    }
+
+    public sealed class AIHighlightSegment
+    {
+        public double StartSeconds { get; set; }
+        public double EndSeconds { get; set; }
+
+        public string Transcript { get; set; } = "";
+        public string EventType { get; set; } = "Неизвестно";
+        public string Emotion { get; set; } = "Неизвестно";
+
+        public int InterestScore { get; set; }
+
+        public string Description { get; set; } = "";
+        public string ClipTitle { get; set; } = "";
     }
 
     public void StartAutosave(string videoPath, int intervalSeconds = 15)
