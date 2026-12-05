@@ -1850,9 +1850,10 @@ ForEach-Object {{
                 var timeline = _timeline.Load(videoPath);
 
                 _timelineEditor = new RecordingTimelineEditorView(
-         videoPath,
-         timeline,
-         _timeline);
+                    videoPath,
+                    timeline,
+                    _timeline,
+                    _isRecording);
 
                 _timelineEditor.RequestClose += (_, _) =>
                 {
@@ -2280,42 +2281,10 @@ ForEach-Object {{
         }
 
 
-        private async void ChanelNavButton(object sender, RoutedEventArgs e)
+        private void ChanelNavButton(object sender, RoutedEventArgs e)
         {
-            //await TestAIAnalysisAsync();
-            await TestAIPipelineAsync(@"D:\TwichNarezki\Recordings\T2X2_2026-11-28_19-27-53.mp4");
-        }
-        private async Task TestAIAnalysisAsync()
-        {
-            try
-            {
-                var ai = new AIAnalysisService();
-
-                bool available = await new AIModelManager().IsAvailableAsync();
-
-                if (!available)
-                {
-                    MessageBox.Show("Ollama не запущена!");
-                    return;
-                }
-
-                var result = await ai.AnalyzeSpeechAsync(
-                    "ДА КАК Я ЭТО ВЫИГРАЛ?!");
-
-                MessageBox.Show(
-                    $"Событие: {result.EventType}\n" +
-                    $"Эмоция: {result.Emotion}\n" +
-                    $"Интересность: {result.InterestScore}/100\n" +
-                    $"Описание: {result.Description}\n" +
-                    $"Название клипа: {result.ClipTitle}",
-                    "Результат AI-анализа");
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    ex.ToString(),
-                    "Ошибка AI-анализа");
-            }
+            // Кнопка «Каналы» возвращает на главную страницу со списком стримеров.
+            MainNav_Click(sender, e);
         }
 
         private void ShowRecordingsPage()
