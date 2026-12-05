@@ -6,7 +6,6 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using static TwichNarezki.Services.RecordingTimelineService;
 
 namespace TwichNarezki.Services;
 
@@ -22,16 +21,27 @@ public sealed class RecordingTimelineSegment
     public TimeSpan End => TimeSpan.FromSeconds(EndSeconds);
 }
 
+public sealed class AIHighlightSegment
+{
+    public double StartSeconds { get; set; }
+    public double EndSeconds { get; set; }
+    public string Transcript { get; set; } = "";
+    public string EventType { get; set; } = "Неизвестно";
+    public string Emotion { get; set; } = "Неизвестно";
+    public int InterestScore { get; set; }
+    public string Description { get; set; } = "";
+    public string ClipTitle { get; set; } = "";
+}
+
 public sealed class RecordingTimelineDocument
 {
-
-    public List<AIHighlightSegment> AIHighlights { get; set; } = new();
     public string ChannelLogin { get; set; } = "";
     public string VideoPath { get; set; } = "";
     public DateTime StartedAt { get; set; }
     public double DurationSeconds { get; set; }
 
     public List<RecordingTimelineSegment> Segments { get; set; } = new();
+    public List<AIHighlightSegment> AIHighlights { get; set; } = new();
 }
 
 public sealed class RecordingTimelineService
@@ -165,25 +175,8 @@ public sealed class RecordingTimelineService
                 ColorHex = GetCategoryColor(category)
             });
 
-
-
             _current.DurationSeconds = elapsed;
         }
-    }
-
-    public sealed class AIHighlightSegment
-    {
-        public double StartSeconds { get; set; }
-        public double EndSeconds { get; set; }
-
-        public string Transcript { get; set; } = "";
-        public string EventType { get; set; } = "Неизвестно";
-        public string Emotion { get; set; } = "Неизвестно";
-
-        public int InterestScore { get; set; }
-
-        public string Description { get; set; } = "";
-        public string ClipTitle { get; set; } = "";
     }
 
     public void StartAutosave(string videoPath, int intervalSeconds = 15)
@@ -300,6 +293,40 @@ public sealed class RecordingTimelineService
         await WriteAtomicAsync(path, snapshot);
     }
 
+    public async Task SaveAIHighlightsAsync(
+        string videoPath,
+        IEnumerable<AIHighlightSegment> highlights,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(videoPath))
+            throw new ArgumentException("Не указан путь к видео.", nameof(videoPath));
+
+        ArgumentNullException.ThrowIfNull(highlights);
+
+        var document = Load(videoPath);
+        document.VideoPath = videoPath;
+        document.AIHighlights = highlights
+            .Where(x => x.EndSeconds > x.StartSeconds)
+            .OrderBy(x => x.StartSeconds)
+            .Select(x => new AIHighlightSegment
+            {
+                StartSeconds = Math.Max(0, x.StartSeconds),
+                EndSeconds = Math.Max(0, x.EndSeconds),
+                Transcript = x.Transcript ?? "",
+                EventType = x.EventType ?? "Неизвестно",
+                Emotion = x.Emotion ?? "Неизвестно",
+                InterestScore = Math.Clamp(x.InterestScore, 0, 100),
+                Description = x.Description ?? "",
+                ClipTitle = x.ClipTitle ?? ""
+            })
+            .ToList();
+
+        await WriteAtomicAsync(
+            GetTimelinePath(videoPath),
+            document,
+            cancellationToken);
+    }
+
     private async Task WriteAtomicAsync(
         string path,
         RecordingTimelineDocument document,
@@ -362,6 +389,7 @@ public sealed class RecordingTimelineService
 
             document.VideoPath = videoPath;
             document.Segments ??= new List<RecordingTimelineSegment>();
+            document.AIHighlights ??= new List<AIHighlightSegment>();
 
             document.DurationSeconds = Math.Max(
                 document.DurationSeconds,
@@ -421,6 +449,18 @@ public sealed class RecordingTimelineService
             VideoPath = source.VideoPath,
             StartedAt = source.StartedAt,
             DurationSeconds = source.DurationSeconds,
+            AIHighlights = (source.AIHighlights ?? new List<AIHighlightSegment>())
+                .Select(x => new AIHighlightSegment
+                {
+                    StartSeconds = x.StartSeconds,
+                    EndSeconds = x.EndSeconds,
+                    Transcript = x.Transcript,
+                    EventType = x.EventType,
+                    Emotion = x.Emotion,
+                    InterestScore = x.InterestScore,
+                    Description = x.Description,
+                    ClipTitle = x.ClipTitle
+                }).ToList(),
             Segments = source.Segments.Select(x =>
                 new RecordingTimelineSegment
                 {
