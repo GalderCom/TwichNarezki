@@ -28,6 +28,7 @@ namespace TwichNarezki
 
         private readonly string _videoPath;
         private readonly RecordingTimelineDocument _timeline;
+        private readonly bool _isRecordingSource;
         private readonly VideoView _videoView = new();
         private LibVLC? _previewVlc;
         private LibVLCSharp.Shared.MediaPlayer? _previewPlayer;
@@ -51,11 +52,13 @@ namespace TwichNarezki
         public RecordingTimelineEditorView(
        string videoPath,
        RecordingTimelineDocument timeline,
-       RecordingTimelineService? timelineService = null)
+       RecordingTimelineService? timelineService = null,
+       bool isRecordingSource = false)
         {
             _videoPath = videoPath;
             _timeline = timeline;
             _timelineService = timelineService;
+            _isRecordingSource = isRecordingSource;
 
             Background = Brush("#F6F8FC");
             _durationSeconds = Math.Max(0, timeline.DurationSeconds);
@@ -129,11 +132,12 @@ namespace TwichNarezki
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(250) });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(285) });
 
             // Верхняя панель
             var header = new Grid { Margin = new Thickness(0, 0, 0, 16) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var titleStack = new StackPanel();
             titleStack.Children.Add(new TextBlock
@@ -152,11 +156,23 @@ namespace TwichNarezki
             });
             header.Children.Add(titleStack);
 
+            var analyzeButton = MakeButton("✦  Найти хайлайты", "#EAE7FF", "#5948C7");
+            analyzeButton.Padding = new Thickness(15, 9, 15, 9);
+            analyzeButton.Margin = new Thickness(0, 0, 10, 0);
+            analyzeButton.VerticalAlignment = VerticalAlignment.Center;
+            analyzeButton.IsEnabled = !_isRecordingSource;
+            analyzeButton.ToolTip = _isRecordingSource
+                ? "AI-анализ станет доступен после завершения записи"
+                : "Распознать речь и найти интересные моменты";
+            analyzeButton.Click += async (_, _) => await AnalyzeHighlightsAsync();
+            Grid.SetColumn(analyzeButton, 1);
+            header.Children.Add(analyzeButton);
+
             var backButton = MakeButton("←  К записям", "#E8EAF1", "#41465A");
             backButton.Padding = new Thickness(15, 9, 15, 9);
             backButton.VerticalAlignment = VerticalAlignment.Center;
             backButton.Click += (_, _) => RequestClose?.Invoke(this, EventArgs.Empty);
-            Grid.SetColumn(backButton, 1);
+            Grid.SetColumn(backButton, 2);
             header.Children.Add(backButton);
             root.Children.Add(header);
 
@@ -298,7 +314,7 @@ namespace TwichNarezki
             timelineHeader.Children.Add(zoomPanel);
             timelineGrid.Children.Add(timelineHeader);
 
-            _timelineCanvas.Height = 148;
+            _timelineCanvas.Height = 184;
             _timelineCanvas.VerticalAlignment = VerticalAlignment.Top;
             _timelineCanvas.Background = Brush("#FBFCFE");
             _timelineCanvas.Cursor = Cursors.Hand;
@@ -424,6 +440,70 @@ namespace TwichNarezki
             }
         }
 
+        private void SeekToTime(double seconds)
+        {
+            if (!_isReady || _previewPlayer == null)
+                return;
+
+            seconds = Math.Max(0, Math.Min(_durationSeconds, seconds));
+            _previewPlayer.Time = (long)(seconds * 1000);
+            _positionSlider.Value = seconds;
+            _timeText.Text = FormatTime(seconds) + "  /  " + FormatTime(_durationSeconds);
+            RenderPlayhead();
+        }
+
+        private async Task AnalyzeHighlightsAsync()
+        {
+            if (_isRecordingSource)
+            {
+                MessageBox.Show("Сначала завершите запись, затем запустите AI-анализ.",
+                    "AI-анализ", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!File.Exists(_videoPath))
+            {
+                MessageBox.Show("Файл записи не найден.", "AI-анализ",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (MessageBox.Show(
+                "Запустить распознавание речи и поиск интересных моментов? Анализ выполняется после записи и не влияет на Streamlink.",
+                "AI-анализ записи",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            try
+            {
+                _statusText.Text = "AI анализирует аудио и ищет хайлайты...";
+                var pipeline = new AIAnalysisPipelineService(_timelineService);
+                var result = await pipeline.AnalyzeRecordingAsync(_videoPath);
+
+                _timeline.AIHighlights = _timelineService?.Load(_videoPath).AIHighlights
+                    ?? new System.Collections.Generic.List<AIHighlightSegment>();
+
+                _durationSeconds = Math.Max(_durationSeconds, result.DurationSeconds);
+                RenderTimeline();
+                UpdateStatus();
+
+                MessageBox.Show(
+                    result.Candidates.Count == 0
+                        ? "Речь для анализа не найдена. Таймлайн сохранён без AI-хайлайтов."
+                        : $"Анализ завершён. Найдено AI-кандидатов: {result.Candidates.Count}. Они добавлены на отдельную дорожку таймлайна.",
+                    "AI-анализ",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                _statusText.Text = "Ошибка AI-анализа: " + ex.Message;
+                MessageBox.Show(ex.Message, "Ошибка AI-анализа",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void ConfigurePositionSlider()
         {
             _positionSlider.Maximum = Math.Max(1, _durationSeconds);
@@ -525,7 +605,7 @@ namespace TwichNarezki
                     X1 = x,
                     X2 = x,
                     Y1 = 29,
-                    Y2 = 132,
+                    Y2 = 170,
                     Stroke = Brush("#E8ECF3"),
                     StrokeThickness = 1
                 });
@@ -553,6 +633,80 @@ namespace TwichNarezki
             Canvas.SetLeft(track, 0);
             Canvas.SetTop(track, 46);
             _timelineCanvas.Children.Add(track);
+
+            // Отдельная дорожка AI-кандидатов под категорийной разметкой.
+            var aiTrack = new Border
+            {
+                Width = width,
+                Height = 25,
+                Background = Brush("#F3F0FF"),
+                CornerRadius = new CornerRadius(6),
+                BorderBrush = Brush("#E3DDFB"),
+                BorderThickness = new Thickness(1)
+            };
+            Canvas.SetLeft(aiTrack, 0);
+            Canvas.SetTop(aiTrack, 122);
+            _timelineCanvas.Children.Add(aiTrack);
+
+            var aiLabel = new TextBlock
+            {
+                Text = "AI",
+                FontSize = 9,
+                FontWeight = FontWeights.Bold,
+                Foreground = Brush("#7462C7")
+            };
+            Canvas.SetLeft(aiLabel, 7);
+            Canvas.SetTop(aiLabel, 127);
+            _timelineCanvas.Children.Add(aiLabel);
+
+            foreach (var highlight in (_timeline.AIHighlights ?? new System.Collections.Generic.List<AIHighlightSegment>())
+                .Where(h => h.EndSeconds > h.StartSeconds)
+                .OrderBy(h => h.StartSeconds))
+            {
+                var start = Math.Max(0, highlight.StartSeconds);
+                var end = Math.Max(start, highlight.EndSeconds);
+                var left = start / duration * width;
+                var highlightWidth = Math.Max(5, (end - start) / duration * width);
+                highlightWidth = Math.Min(highlightWidth, Math.Max(5, width - left));
+                string aiColor = highlight.InterestScore >= 80 ? "#E85D75" :
+                    highlight.InterestScore >= 60 ? "#E69A36" : "#7C70C9";
+
+                var marker = new Border
+                {
+                    Width = highlightWidth,
+                    Height = 17,
+                    Background = Brush(aiColor),
+                    CornerRadius = new CornerRadius(4),
+                    BorderBrush = Brush(Darken(aiColor)),
+                    BorderThickness = new Thickness(1),
+                    Cursor = Cursors.Hand,
+                    ToolTip = $"{highlight.ClipTitle}\n{highlight.EventType} • {highlight.Emotion}\nИнтересность: {highlight.InterestScore}/100\n{FormatTime(start)} — {FormatTime(end)}\n{highlight.Transcript}"
+                };
+                marker.MouseLeftButtonDown += (_, e) =>
+                {
+                    SeekToTime(start);
+                    e.Handled = true;
+                };
+
+                var menu = new ContextMenu();
+                var saveHighlight = new MenuItem { Header = "Сохранить AI-фрагмент на ПК" };
+                saveHighlight.Click += async (_, _) =>
+                {
+                    await SaveSegmentAsync(new RecordingTimelineSegment
+                    {
+                        CategoryName = string.IsNullOrWhiteSpace(highlight.ClipTitle)
+                            ? "AI_Highlight" : highlight.ClipTitle,
+                        StartSeconds = highlight.StartSeconds,
+                        EndSeconds = highlight.EndSeconds
+                    });
+                };
+                menu.Items.Add(saveHighlight);
+                marker.ContextMenu = menu;
+
+                Canvas.SetLeft(marker, left);
+                Canvas.SetTop(marker, 126);
+                _timelineCanvas.Children.Add(marker);
+            }
 
             foreach (var segment in _timeline.Segments.OrderBy(s => s.StartSeconds))
             {
@@ -619,7 +773,7 @@ namespace TwichNarezki
                 X1 = x,
                 X2 = x,
                 Y1 = 26,
-                Y2 = 136,
+                Y2 = 176,
                 Stroke = Brush("#EF476F"),
                 StrokeThickness = 2.5,
                 IsHitTestVisible = false,
@@ -644,9 +798,10 @@ namespace TwichNarezki
         private void UpdateStatus()
         {
             var count = _timeline.Segments.Count;
-            _statusText.Text = count == 0
-                ? "Для этой записи пока нет сохранённых категорийных сегментов."
-                : $"Сегментов: {count}     •     Длительность: {FormatTime(_durationSeconds)}";
+            var aiCount = _timeline.AIHighlights?.Count ?? 0;
+            _statusText.Text = count == 0 && aiCount == 0
+                ? "Для этой записи пока нет разметки. Нажмите «Найти хайлайты», чтобы запустить AI-анализ."
+                : $"Категорий: {count}     •     AI-хайлайтов: {aiCount}     •     Длительность: {FormatTime(_durationSeconds)}";
         }
 
         private static Button MakeButton(string text, string background, string foreground) => new()
