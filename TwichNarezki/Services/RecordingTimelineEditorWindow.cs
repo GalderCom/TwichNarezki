@@ -48,6 +48,7 @@ namespace TwichNarezki
         private bool _isReady;
         private bool _isPlaying;
         private bool _initialPauseApplied;
+        private bool _isAnalyzingAI;
 
         public RecordingTimelineEditorView(
        string videoPath,
@@ -454,6 +455,9 @@ namespace TwichNarezki
 
         private async Task AnalyzeHighlightsAsync()
         {
+            if (_isAnalyzingAI)
+                return;
+
             if (_isRecordingSource)
             {
                 MessageBox.Show("Сначала завершите запись, затем запустите AI-анализ.",
@@ -475,6 +479,7 @@ namespace TwichNarezki
                 MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
 
+            _isAnalyzingAI = true;
             try
             {
                 _statusText.Text = "AI анализирует аудио и ищет хайлайты...";
@@ -501,6 +506,10 @@ namespace TwichNarezki
                 _statusText.Text = "Ошибка AI-анализа: " + ex.Message;
                 MessageBox.Show(ex.Message, "Ошибка AI-анализа",
                     MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                _isAnalyzingAI = false;
             }
         }
 
@@ -839,6 +848,19 @@ namespace TwichNarezki
             return time.TotalHours >= 1 ? time.ToString(@"hh\:mm\:ss") : time.ToString(@"mm\:ss");
         }
 
+        private static string MakeSafeFileName(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                return "Clip";
+
+            var invalid = Path.GetInvalidFileNameChars();
+            var safe = new string(value
+                .Select(c => invalid.Contains(c) ? '_' : c)
+                .ToArray());
+
+            return safe.Length > 80 ? safe[..80] : safe;
+        }
+
         private async Task SaveSegmentAsync(RecordingTimelineSegment segment)
         {
             if (!File.Exists(_videoPath))
@@ -860,7 +882,7 @@ namespace TwichNarezki
             {
                 Title = "Сохранить фрагмент",
                 Filter = "Видео MP4 (*.mp4)|*.mp4",
-                FileName = $"{segment.CategoryName}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.mp4"
+                FileName = $"{MakeSafeFileName(segment.CategoryName)}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.mp4"
             };
 
             if (dialog.ShowDialog() != true)
