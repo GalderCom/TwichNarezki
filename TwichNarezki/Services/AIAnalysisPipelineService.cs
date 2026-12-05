@@ -13,15 +13,18 @@ namespace TwichNarezki.Services
         private readonly AudioExtractionService _audioService;
         private readonly WhisperTranscriptionService _whisperService;
         private readonly AIAnalysisService _analysisService;
+        private readonly RecordingTimelineService _timelineService;
 
         // Один блок текста на одну минуту записи.
         private const double AnalysisWindowSeconds = 60;
 
-        public AIAnalysisPipelineService()
+        public AIAnalysisPipelineService(
+            RecordingTimelineService? timelineService = null)
         {
             _audioService = new AudioExtractionService();
             _whisperService = new WhisperTranscriptionService();
             _analysisService = new AIAnalysisService();
+            _timelineService = timelineService ?? new RecordingTimelineService();
         }
 
         public async Task<AIAnalysisPipelineResult> AnalyzeRecordingAsync(
@@ -78,7 +81,13 @@ namespace TwichNarezki.Services
                 .ToList();
 
             if (validSegments.Count == 0)
+            {
+                await _timelineService.SaveAIHighlightsAsync(
+                    videoPath,
+                    Array.Empty<AIHighlightSegment>(),
+                    cancellationToken);
                 return result;
+            }
 
             var windows = validSegments
                 .GroupBy(s => (long)Math.Floor(
@@ -110,6 +119,21 @@ namespace TwichNarezki.Services
                     Analysis = analysis
                 });
             }
+
+            await _timelineService.SaveAIHighlightsAsync(
+                videoPath,
+                result.Candidates.Select(candidate => new AIHighlightSegment
+                {
+                    StartSeconds = candidate.StartSeconds,
+                    EndSeconds = candidate.EndSeconds,
+                    Transcript = candidate.Transcript,
+                    EventType = candidate.Analysis.EventType,
+                    Emotion = candidate.Analysis.Emotion,
+                    InterestScore = candidate.Analysis.InterestScore,
+                    Description = candidate.Analysis.Description,
+                    ClipTitle = candidate.Analysis.ClipTitle
+                }),
+                cancellationToken);
 
             return result;
         }
