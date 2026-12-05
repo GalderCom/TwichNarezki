@@ -119,6 +119,7 @@ namespace TwichNarezki
         // INITIALIZATION
         // ==========================================
 
+
         private async void MainWindow_Loaded(
      object sender, RoutedEventArgs e)
         {
@@ -2207,6 +2208,52 @@ ForEach-Object {{
             RefreshRecordings();
         }
 
+        private async Task TestAIPipelineAsync(string videoPath)
+        {
+            try
+            {
+                var pipeline = new AIAnalysisPipelineService();
+
+                MessageBox.Show(
+                    "Начинаю AI-анализ записи. Это может занять некоторое время.",
+                    "AI-анализ");
+
+                var result = await pipeline.AnalyzeRecordingAsync(videoPath);
+
+                if (result.Candidates.Count == 0)
+                {
+                    MessageBox.Show(
+                        "Речь для анализа не найдена.",
+                        "AI-анализ");
+
+                    return;
+                }
+
+                string report = string.Join(
+                    "\n\n",
+                    result.Candidates.Select((candidate, index) =>
+                        $"Кандидат {index + 1}\n" +
+                        $"Время: {TimeSpan.FromSeconds(candidate.StartSeconds):hh\\:mm\\:ss} - " +
+                        $"{TimeSpan.FromSeconds(candidate.EndSeconds):hh\\:mm\\:ss}\n" +
+                        $"Событие: {candidate.Analysis.EventType}\n" +
+                        $"Эмоция: {candidate.Analysis.Emotion}\n" +
+                        $"Интересность: {candidate.Analysis.InterestScore}/100\n" +
+                        $"Название: {candidate.Analysis.ClipTitle}\n" +
+                        $"Текст: {candidate.Transcript}"
+                    ));
+
+                MessageBox.Show(
+                    report,
+                    "Результаты AI-анализа");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    ex.ToString(),
+                    "Ошибка AI-анализа");
+            }
+        }
+
         private void SegmentationNav_Click(object sender, RoutedEventArgs e)
         {
             // Если запись идёт — открываем именно текущий TS.
@@ -2235,7 +2282,8 @@ ForEach-Object {{
 
         private async void ChanelNavButton(object sender, RoutedEventArgs e)
         {
-            await TestAIAnalysisAsync();
+            //await TestAIAnalysisAsync();
+            await TestAIPipelineAsync(@"D:\TwichNarezki\Recordings\T2X2_2026-11-28_19-27-53.mp4");
         }
         private async Task TestAIAnalysisAsync()
         {
