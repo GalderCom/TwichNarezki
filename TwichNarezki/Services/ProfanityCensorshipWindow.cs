@@ -295,7 +295,7 @@ namespace TwichNarezki
                 Filter = "Видео MP4 (*.mp4)|*.mp4",
                 FileName = "censored_clip.mp4"
             };
-            if (dialog.ShowDialog(this) != true)
+            if (dialog.ShowDialog(Application.Current?.MainWindow) != true)
                 return;
 
             try
