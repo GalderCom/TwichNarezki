@@ -14,12 +14,12 @@ using TwichNarezki.Services;
 
 namespace TwichNarezki
 {
-    public sealed class ProfanityCensorshipWindow : Window
+    public sealed class ProfanityCensorshipView : UserControl
     {
         private const string FfmpegPath = @"C:\Program Files\ffmpeg\bin\ffmpeg.exe";
         private readonly string _videoPath;
         private readonly double _clipStart;
-        private readonly double _clipEnd;
+        private double _clipEnd;
         private readonly Action<double>? _seek;
         private readonly StackPanel _wordsPanel = new();
         private readonly TextBlock _status = new();
@@ -47,10 +47,10 @@ namespace TwichNarezki
             "ебан", "ёбан", "ебат", "ебись", "ебет", "ебёт", "еблан"
         };
 
-        public ProfanityCensorshipWindow(
+        public ProfanityCensorshipView(
             string videoPath,
-            double clipStart,
-            double clipEnd,
+            double clipStart = 0,
+            double clipEnd = double.MaxValue,
             Action<double>? seek = null)
         {
             _videoPath = videoPath;
@@ -58,12 +58,6 @@ namespace TwichNarezki
             _clipEnd = Math.Max(_clipStart, clipEnd);
             _seek = seek;
 
-            Title = "Цензура речи";
-            Width = 560;
-            Height = 650;
-            MinWidth = 460;
-            MinHeight = 480;
-            WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Background = Brushes.White;
 
             BuildInterface();
@@ -114,10 +108,6 @@ namespace TwichNarezki
             footer.Children.Add(_status);
 
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            var close = new Button { Content = "Закрыть", Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 8, 0) };
-            close.Click += (_, _) => Close();
-            buttons.Children.Add(close);
-
             _retryButton.Content = "Перераспознать";
             _retryButton.Padding = new Thickness(12, 8, 12, 8);
             _retryButton.Margin = new Thickness(0, 0, 8, 0);
@@ -153,6 +143,9 @@ namespace TwichNarezki
 
                 WhisperTranscriptionResult transcription =
                     await LoadOrCreateTranscriptionAsync(forceRetranscribe);
+
+                if (_clipEnd == double.MaxValue || double.IsPositiveInfinity(_clipEnd))
+                    _clipEnd = Math.Max(0.1, transcription.Duration);
 
                 _detected.Clear();
 
