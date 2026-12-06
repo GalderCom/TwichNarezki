@@ -330,7 +330,18 @@ namespace TwichNarezki
                 Add("-t");
                 Add((_clipEnd - _clipStart).ToString(System.Globalization.CultureInfo.InvariantCulture));
                 Add("-filter_complex");
-                Add($"[0:a]volume=0:enable='{expression}'[clean];sine=frequency=1000:sample_rate=48000:duration={(_clipEnd - _clipStart).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)},volume=0.22:enable='{expression}'[beep];[clean][beep]amix=inputs=2:duration=first:dropout_transition=0[aout]");
+                string clipDuration = (_clipEnd - _clipStart).ToString(
+                    "0.000", System.Globalization.CultureInfo.InvariantCulture);
+
+                // Важно: timeline enable=false пропускает исходный сигнал без изменений.
+                // Поэтому одного volume=0.22:enable=... недостаточно: вне интервалов
+                // синусоидальный источник оставался бы слышен на полной громкости.
+                // Сначала обнуляем тон ВНЕ отмеченных слов, затем включаем его только ВНУТРИ.
+                Add($"[0:a]volume=0:enable='{expression}'[clean];" +
+                    $"sine=frequency=880:sample_rate=48000:duration={clipDuration}," +
+                    $"volume=0:enable='not({expression})'," +
+                    $"volume=0.16:enable='{expression}'[beep];" +
+                    "[clean][beep]amix=inputs=2:duration=first:dropout_transition=0[aout]");
                 Add("-map"); Add("0:v:0");
                 Add("-map"); Add("[aout]");
                 Add("-c:v"); Add("libx264");
