@@ -2398,6 +2398,7 @@ ForEach-Object {{
         private void ShowRecordingsPage()
         {
             SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Collapsed;
             MainContent.Visibility = Visibility.Collapsed;
             RecordingsPage.Visibility = Visibility.Visible;
             SetActiveNavigation(recordingsSelected: true);
