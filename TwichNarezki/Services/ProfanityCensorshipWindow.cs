@@ -25,12 +25,18 @@ namespace TwichNarezki
         private readonly Button _applyButton = new();
         private readonly List<ProfanityWord> _detected = new();
 
+        // Корни распространённых русских обсценных слов и производных.
+        // Сопоставление выполняется по нормализованному отдельному токену,
+        // а не по произвольной подстроке всей фразы.
         private static readonly string[] ProfanityRoots =
         {
-            "бля", "бляд", "еб", "еба", "ебл", "ху", "пизд",
-            "залуп", "гандон", "сука", "сук", "шлюх", "дроч",
-            "манда", "нах", "пох", "охуе", "заеб", "выеб",
-            "уеб", "долбо", "муд", "чмо"
+            "бля", "бляд", "блять", "блят", "еб", "еба", "ебл", "ёб", "ёба", "ёбл",
+            "ху", "хуй", "хуя", "хуе", "хуё", "хер", "пизд", "пизж", "пизд",
+            "залуп", "гандон", "сука", "суки", "сук", "шлюх", "дроч", "манда",
+            "нах", "пох", "охуе", "заеб", "выеб", "уеб", "долбо", "муд",
+            "чмо", "говн", "дерьм", "сран", "перд", "жоп", "елд", "мраз",
+            "мудак", "пидор", "пидар", "педик", "ссук", "сучар", "ебуч",
+            "ебан", "ёбан", "ебат", "ебись", "ебет", "ебёт", "еблан"
         };
 
         public ProfanityCensorshipWindow(
@@ -144,27 +150,62 @@ namespace TwichNarezki
                 }
 
                 _detected.Clear();
-                foreach (var word in transcription.Segments
-                    .SelectMany(s => s.Words ?? new List<WhisperWordTimestamp>())
-                    .Where(w => w.End > w.Start && w.Start < _clipEnd && w.End > _clipStart))
+
+                int inspectedWords = 0;
+                foreach (var segment in transcription.Segments
+                    .Where(s => s.End > _clipStart && s.Start < _clipEnd))
                 {
-                    string normalized = Normalize(word.Word);
-                    if (ProfanityRoots.Any(root => normalized.Contains(root, StringComparison.Ordinal)))
+                    var timedWords = segment.Words ?? new List<WhisperWordTimestamp>();
+
+                    if (timedWords.Count > 0)
                     {
-                        _detected.Add(new ProfanityWord
+                        foreach (var word in timedWords)
                         {
-                            Start = Math.Max(_clipStart, word.Start),
-                            End = Math.Min(_clipEnd, word.End),
-                            Text = word.Word.Trim(),
-                            Probability = word.Probability
-                        });
+                            if (word.End <= word.Start ||
+                                word.Start >= _clipEnd ||
+                                word.End <= _clipStart)
+                                continue;
+
+                            inspectedWords++;
+                            AddIfProfane(
+                                word.Word,
+                                word.Start,
+                                word.End,
+                                word.Probability);
+                        }
+                    }
+                    else
+                    {
+                        // Совместимость с JSON без word_timestamps:
+                        // делим временной интервал сегмента между его словами.
+                        var tokens = Regex.Matches(segment.Text ?? "", @"\\S+")
+                            .Select(m => m.Value)
+                            .ToList();
+
+                        if (tokens.Count == 0)
+                            continue;
+
+                        double tokenDuration = (segment.End - segment.Start) / tokens.Count;
+                        for (int i = 0; i < tokens.Count; i++)
+                        {
+                            double tokenStart = segment.Start + i * tokenDuration;
+                            double tokenEnd = tokenStart + tokenDuration;
+                            if (tokenEnd <= _clipStart || tokenStart >= _clipEnd)
+                                continue;
+
+                            inspectedWords++;
+                            AddIfProfane(tokens[i], tokenStart, tokenEnd, 0);
+                        }
                     }
                 }
 
+                // Некоторые версии распознавания возвращают склеенные токены
+                // с пунктуацией. Нормализация удаляет знаки и приводит ё к е.
+                _detected.Sort((a, b) => a.Start.CompareTo(b.Start));
                 RenderDetectedWords();
                 _status.Text = _detected.Count == 0
-                    ? "Нецензурные слова в выбранном фрагменте не найдены."
-                    : $"Найдено совпадений: {_detected.Count}. Проверьте список перед экспортом.";
+                    ? $"Проверено слов: {inspectedWords}. Совпадений нет. Если мат произнесён, но не распознан Whisper, его можно добавить вручную в следующем обновлении."
+                    : $"Проверено слов: {inspectedWords}. Найдено совпадений: {_detected.Count}. Проверьте список перед экспортом.";
                 _applyButton.IsEnabled = _detected.Count > 0;
             }
             catch (Exception ex)
@@ -305,9 +346,48 @@ namespace TwichNarezki
             }
         }
 
+        private void AddIfProfane(
+            string rawWord,
+            double start,
+            double end,
+            double probability)
+        {
+            string normalized = Normalize(rawWord);
+            if (normalized.Length < 2)
+                return;
+
+            bool match = ProfanityRoots.Any(root =>
+                normalized.StartsWith(root, StringComparison.Ordinal));
+
+            if (!match)
+                return;
+
+            double clippedStart = Math.Max(_clipStart, start);
+            double clippedEnd = Math.Min(_clipEnd, end);
+            if (clippedEnd <= clippedStart)
+                return;
+
+            // Убираем повтор одного слова, если Whisper выдал пересекающиеся токены.
+            if (_detected.Any(existing =>
+                Math.Abs(existing.Start - clippedStart) < 0.08 &&
+                Math.Abs(existing.End - clippedEnd) < 0.12))
+                return;
+
+            _detected.Add(new ProfanityWord
+            {
+                Start = clippedStart,
+                End = clippedEnd,
+                Text = rawWord.Trim(),
+                Probability = probability
+            });
+        }
+
         private static string Normalize(string value)
         {
-            string normalized = value.ToLowerInvariant().Replace('ё', 'е');
+            string normalized = (value ?? "")
+                .ToLowerInvariant()
+                .Replace('ё', 'е')
+                .Replace('ъ', 'ь');
             return Regex.Replace(normalized, @"[^а-я]", "");
         }
 
