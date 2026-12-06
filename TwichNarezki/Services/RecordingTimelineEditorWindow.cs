@@ -40,6 +40,11 @@ namespace TwichNarezki
         private readonly TextBlock _timeText = new();
         private readonly TextBlock _statusText = new();
         private readonly TextBlock _playButtonText = new();
+        private readonly TextBox _segmentStartBox = new();
+        private readonly TextBox _segmentEndBox = new();
+        private readonly TextBox _segmentTitleBox = new();
+        private RecordingTimelineSegment? _selectedSegment;
+        private double _pixelsPerSecond = 1;
         private readonly DispatcherTimer _timer = new();
 
         private double _durationSeconds;
@@ -129,45 +134,33 @@ namespace TwichNarezki
 
         private void BuildInterface()
         {
-            // Редактор без медиатеки: всё пространство отдано предпросмотру и таймлайну.
-            Background = Brush("#1D212B");
+            Background = Brush("#F3F5F8");
 
-            var root = new Grid
-            {
-                Margin = new Thickness(18, 14, 18, 16),
-                Background = Brush("#1D212B")
-            };
+            var root = new Grid { Margin = new Thickness(18, 14, 18, 16), Background = Brush("#F3F5F8") };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(270) });
 
-            // Верхняя панель редактора
-            var header = new Grid { Margin = new Thickness(2, 0, 2, 14) };
+            var header = new Grid { Margin = new Thickness(2, 0, 2, 12) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
             var titleStack = new StackPanel();
             titleStack.Children.Add(new TextBlock
             {
-                Text = "ВИДЕО РЕДАКТОР",
-                FontSize = 11,
-                FontWeight = FontWeights.Bold,
-                Foreground = Brush("#8993A5")
+                Text = "ВИДЕО РЕДАКТОР", FontSize = 11, FontWeight = FontWeights.Bold,
+                Foreground = Brush("#687386")
             });
             titleStack.Children.Add(new TextBlock
             {
-                Text = System.IO.Path.GetFileName(_videoPath),
-                FontSize = 19,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Brush("#F2F4F8"),
+                Text = System.IO.Path.GetFileName(_videoPath), FontSize = 19,
+                FontWeight = FontWeights.SemiBold, Foreground = Brush("#202938"),
                 Margin = new Thickness(0, 3, 0, 0)
             });
             header.Children.Add(titleStack);
 
-            var analyzeButton = MakeButton("✦  Найти хайлайты", "#34304F", "#C9BFFF");
-            analyzeButton.Padding = new Thickness(16, 10, 16, 10);
+            var analyzeButton = MakeButton("✦  Найти хайлайты", "#EAF1FC", "#245FAE");
+            analyzeButton.Padding = new Thickness(16, 9, 16, 9);
             analyzeButton.Margin = new Thickness(0, 0, 10, 0);
             analyzeButton.VerticalAlignment = VerticalAlignment.Center;
             analyzeButton.IsEnabled = !_isRecordingSource;
@@ -178,53 +171,84 @@ namespace TwichNarezki
             Grid.SetColumn(analyzeButton, 1);
             header.Children.Add(analyzeButton);
 
-            var backButton = MakeButton("←  К записям", "#303642", "#E1E5EC");
-            backButton.Padding = new Thickness(16, 10, 16, 10);
+            var backButton = MakeButton("←  К записям", "#FFFFFF", "#3D4858");
+            backButton.BorderBrush = Brush("#D8DEE8");
+            backButton.BorderThickness = new Thickness(1);
+            backButton.Padding = new Thickness(16, 9, 16, 9);
             backButton.VerticalAlignment = VerticalAlignment.Center;
             backButton.Click += (_, _) => RequestClose?.Invoke(this, EventArgs.Empty);
             Grid.SetColumn(backButton, 2);
             header.Children.Add(backButton);
             root.Children.Add(header);
 
-            // Большой предпросмотр без боковой медиатеки
+            var workspace = new Grid();
+            workspace.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(300) });
+            workspace.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var segmentPanel = new Border
+            {
+                Background = Brushes.White, CornerRadius = new CornerRadius(10),
+                BorderBrush = Brush("#DDE3EC"), BorderThickness = new Thickness(1),
+                Padding = new Thickness(16), Margin = new Thickness(0, 0, 14, 0)
+            };
+            var segmentStack = new StackPanel();
+            segmentStack.Children.Add(new TextBlock
+            {
+                Text = "СОХРАНЕНИЕ СЕГМЕНТА", FontSize = 11, FontWeight = FontWeights.Bold,
+                Foreground = Brush("#526176"), Margin = new Thickness(0, 0, 0, 16)
+            });
+            AddPanelLabel(segmentStack, "НАЧАЛО");
+            ConfigureSegmentInput(_segmentStartBox, "00:00:00");
+            segmentStack.Children.Add(_segmentStartBox);
+            AddPanelLabel(segmentStack, "КОНЕЦ");
+            ConfigureSegmentInput(_segmentEndBox, "00:00:00");
+            segmentStack.Children.Add(_segmentEndBox);
+            AddPanelLabel(segmentStack, "НАЗВАНИЕ КЛИПА");
+            ConfigureSegmentInput(_segmentTitleBox, "Мой клип");
+            segmentStack.Children.Add(_segmentTitleBox);
+            var durationHint = new TextBlock
+            {
+                Text = "Выбери участок на таймлайне или введи время вручную.",
+                FontSize = 11, Foreground = Brush("#7B8798"),
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 14)
+            };
+            segmentStack.Children.Add(durationHint);
+            var saveButton = MakeButton("Сохранить выбранный сегмент  →", "#3478D4", "#FFFFFF");
+            saveButton.HorizontalContentAlignment = HorizontalAlignment.Center;
+            saveButton.Padding = new Thickness(10, 12, 10, 12);
+            saveButton.Click += async (_, _) => await SaveSelectedSegmentAsync();
+            segmentStack.Children.Add(saveButton);
+            segmentPanel.Child = segmentStack;
+            Grid.SetColumn(segmentPanel, 0);
+            workspace.Children.Add(segmentPanel);
+
+            var previewColumn = new Grid();
+            previewColumn.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            previewColumn.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             var previewShell = new Border
             {
-                Background = Brush("#090C12"),
-                CornerRadius = new CornerRadius(10),
-                BorderBrush = Brush("#343B49"),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(1),
-                ClipToBounds = true,
-                Child = _videoView
+                Background = Brush("#101318"), CornerRadius = new CornerRadius(10),
+                BorderBrush = Brush("#D4DAE4"), BorderThickness = new Thickness(1),
+                Padding = new Thickness(1), ClipToBounds = true, Child = _videoView
             };
             _videoView.HorizontalAlignment = HorizontalAlignment.Stretch;
             _videoView.VerticalAlignment = VerticalAlignment.Stretch;
-            Grid.SetRow(previewShell, 1);
-            root.Children.Add(previewShell);
+            previewColumn.Children.Add(previewShell);
 
-            // Транспорт: воспроизведение, позиция и текущее время
             var transport = new Grid
             {
-                Height = 62,
-                Margin = new Thickness(0, 10, 0, 12),
-                Background = Brush("#272D38")
+                Height = 58, Margin = new Thickness(0, 9, 0, 0),
+                Background = Brushes.White
             };
             transport.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             transport.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             transport.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
             var playButton = new Button
             {
-                Width = 42,
-                Height = 42,
-                Margin = new Thickness(10, 0, 16, 0),
-                Background = Brush("#E85D75"),
-                Foreground = Brushes.White,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Content = _playButtonText,
-                FontSize = 17,
-                FontWeight = FontWeights.Bold
+                Width = 40, Height = 40, Margin = new Thickness(8, 0, 14, 0),
+                Background = Brush("#3478D4"), Foreground = Brushes.White,
+                BorderThickness = new Thickness(0), Cursor = Cursors.Hand,
+                Content = _playButtonText, FontSize = 17, FontWeight = FontWeights.Bold
             };
             playButton.Click += (_, _) => TogglePlayback();
             transport.Children.Add(playButton);
@@ -232,7 +256,7 @@ namespace TwichNarezki
             _positionSlider.Minimum = 0;
             _positionSlider.Maximum = Math.Max(1, _durationSeconds);
             _positionSlider.VerticalAlignment = VerticalAlignment.Center;
-            _positionSlider.Margin = new Thickness(0, 0, 16, 0);
+            _positionSlider.Margin = new Thickness(0, 0, 14, 0);
             _positionSlider.PreviewMouseLeftButtonDown += (_, _) => _isDragging = true;
             _positionSlider.PreviewMouseLeftButtonUp += (_, _) =>
             {
@@ -253,23 +277,24 @@ namespace TwichNarezki
 
             _timeText.Text = "00:00  /  " + FormatTime(_durationSeconds);
             _timeText.FontFamily = new FontFamily("Consolas");
-            _timeText.FontSize = 13;
-            _timeText.Foreground = Brush("#E6EAF0");
+            _timeText.FontSize = 12;
+            _timeText.Foreground = Brush("#394557");
             _timeText.VerticalAlignment = VerticalAlignment.Center;
-            _timeText.Margin = new Thickness(0, 0, 18, 0);
+            _timeText.Margin = new Thickness(0, 0, 10, 0);
             Grid.SetColumn(_timeText, 2);
             transport.Children.Add(_timeText);
-            Grid.SetRow(transport, 2);
-            root.Children.Add(transport);
+            Grid.SetRow(transport, 1);
+            previewColumn.Children.Add(transport);
+            Grid.SetColumn(previewColumn, 1);
+            workspace.Children.Add(previewColumn);
+            Grid.SetRow(workspace, 1);
+            root.Children.Add(workspace);
 
-            // Нижняя рабочая область таймлайна
             var timelineCard = new Border
             {
-                Background = Brush("#272D38"),
-                CornerRadius = new CornerRadius(10),
-                BorderBrush = Brush("#394251"),
-                BorderThickness = new Thickness(1),
-                Padding = new Thickness(16, 13, 16, 10)
+                Background = Brushes.White, CornerRadius = new CornerRadius(10),
+                BorderBrush = Brush("#DDE3EC"), BorderThickness = new Thickness(1),
+                Padding = new Thickness(14, 11, 14, 8), Margin = new Thickness(0, 12, 0, 0)
             };
             var timelineGrid = new Grid();
             timelineGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -277,55 +302,46 @@ namespace TwichNarezki
             timelineGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             timelineCard.Child = timelineGrid;
 
-            var timelineHeader = new Grid { Margin = new Thickness(1, 0, 1, 10) };
+            var timelineHeader = new Grid { Margin = new Thickness(1, 0, 1, 8) };
             timelineHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             timelineHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
             var labels = new StackPanel();
             labels.Children.Add(new TextBlock
             {
-                Text = "ТАЙМЛАЙН",
-                FontSize = 11,
-                FontWeight = FontWeights.Bold,
-                Foreground = Brush("#F0F2F6")
+                Text = "ТАЙМЛАЙН", FontSize = 11, FontWeight = FontWeights.Bold,
+                Foreground = Brush("#354256")
             });
             labels.Children.Add(new TextBlock
             {
-                Text = "Категории Twitch и найденные AI-моменты",
-                FontSize = 10,
-                Foreground = Brush("#929CAD"),
-                Margin = new Thickness(0, 3, 0, 0)
+                Text = "Категории Twitch и AI-хайлайты · прокрутка по всей записи",
+                FontSize = 10, Foreground = Brush("#7B8798"), Margin = new Thickness(0, 2, 0, 0)
             });
             timelineHeader.Children.Add(labels);
 
-            var zoomPanel = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            zoomPanel.Children.Add(new TextBlock
-            {
-                Text = "МАСШТАБ",
-                FontSize = 9,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = Brush("#929CAD"),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 8, 0)
-            });
+            var zoomPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var zoomOut = MakeButton("−", "#F0F3F8", "#3E4B5D");
+            zoomOut.Width = 30; zoomOut.Height = 28; zoomOut.Padding = new Thickness(0);
+            zoomOut.Click += (_, _) => _zoomSlider.Value = Math.Max(_zoomSlider.Minimum, _zoomSlider.Value - 1);
+            zoomPanel.Children.Add(zoomOut);
             _zoomSlider.Minimum = 1;
-            _zoomSlider.Maximum = 6;
-            _zoomSlider.Value = 2;
-            _zoomSlider.Width = 110;
+            _zoomSlider.Maximum = 12;
+            _zoomSlider.Value = 1;
+            _zoomSlider.Width = 125;
+            _zoomSlider.Margin = new Thickness(8, 0, 8, 0);
             _zoomSlider.VerticalAlignment = VerticalAlignment.Center;
             _zoomSlider.ValueChanged += (_, _) => RenderTimeline();
             zoomPanel.Children.Add(_zoomSlider);
+            var zoomIn = MakeButton("+", "#F0F3F8", "#3E4B5D");
+            zoomIn.Width = 30; zoomIn.Height = 28; zoomIn.Padding = new Thickness(0);
+            zoomIn.Click += (_, _) => _zoomSlider.Value = Math.Min(_zoomSlider.Maximum, _zoomSlider.Value + 1);
+            zoomPanel.Children.Add(zoomIn);
             Grid.SetColumn(zoomPanel, 1);
             timelineHeader.Children.Add(zoomPanel);
             timelineGrid.Children.Add(timelineHeader);
 
             _timelineCanvas.Height = 184;
             _timelineCanvas.VerticalAlignment = VerticalAlignment.Top;
-            _timelineCanvas.Background = Brush("#202630");
+            _timelineCanvas.Background = Brush("#FAFBFD");
             _timelineCanvas.Cursor = Cursors.Hand;
             _timelineCanvas.MouseLeftButtonDown += TimelineCanvas_MouseLeftButtonDown;
             _timelineCanvas.MouseMove += TimelineCanvas_MouseMove;
@@ -334,19 +350,84 @@ namespace TwichNarezki
             _timelineScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
             _timelineScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
             _timelineScroll.Content = _timelineCanvas;
+            _timelineScroll.SizeChanged += (_, _) => RenderTimeline();
             Grid.SetRow(_timelineScroll, 1);
             timelineGrid.Children.Add(_timelineScroll);
 
             _statusText.FontSize = 10;
-            _statusText.Foreground = Brush("#9AA4B3");
-            _statusText.Margin = new Thickness(1, 8, 0, 0);
+            _statusText.Foreground = Brush("#748195");
+            _statusText.Margin = new Thickness(1, 6, 0, 0);
             Grid.SetRow(_statusText, 2);
             timelineGrid.Children.Add(_statusText);
             UpdateStatus();
-
-            Grid.SetRow(timelineCard, 3);
+            Grid.SetRow(timelineCard, 2);
             root.Children.Add(timelineCard);
             Content = root;
+        }
+
+        private static void AddPanelLabel(Panel panel, string text)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = text, FontSize = 9, FontWeight = FontWeights.Bold,
+                Foreground = Brush("#7B8798"), Margin = new Thickness(0, 10, 0, 5)
+            });
+        }
+
+        private static void ConfigureSegmentInput(TextBox box, string placeholder)
+        {
+            box.Text = placeholder;
+            box.Height = 36;
+            box.Padding = new Thickness(9, 7, 9, 7);
+            box.FontSize = 13;
+            box.Foreground = Brush("#263244");
+            box.Background = Brush("#FBFCFE");
+            box.BorderBrush = Brush("#DCE2EB");
+            box.BorderThickness = new Thickness(1);
+            box.VerticalContentAlignment = VerticalAlignment.Center;
+        }
+
+        private void SelectSegment(RecordingTimelineSegment segment)
+        {
+            _selectedSegment = segment;
+            _segmentStartBox.Text = FormatTime(segment.StartSeconds);
+            _segmentEndBox.Text = FormatTime(segment.EndSeconds);
+            _segmentTitleBox.Text = segment.CategoryName;
+        }
+
+        private static bool TryParseSegmentTime(string value, out double seconds)
+        {
+            seconds = 0;
+            if (!TimeSpan.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var time) &&
+                !TimeSpan.TryParse(value, out time))
+                return false;
+            seconds = Math.Max(0, time.TotalSeconds);
+            return true;
+        }
+
+        private async Task SaveSelectedSegmentAsync()
+        {
+            if (!TryParseSegmentTime(_segmentStartBox.Text, out var start) ||
+                !TryParseSegmentTime(_segmentEndBox.Text, out var end) ||
+                end <= start)
+            {
+                MessageBox.Show("Проверь время начала и окончания. Используй формат ЧЧ:ММ:СС или ММ:СС.",
+                    "Некорректный сегмент", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var segment = new RecordingTimelineSegment
+            {
+                CategoryName = string.IsNullOrWhiteSpace(_segmentTitleBox.Text) ? "Clip" : _segmentTitleBox.Text.Trim(),
+                StartSeconds = start,
+                EndSeconds = Math.Min(end, _durationSeconds > 0 ? _durationSeconds : end)
+            };
+            if (segment.EndSeconds <= segment.StartSeconds)
+            {
+                MessageBox.Show("Конец сегмента выходит за длительность записи.");
+                return;
+            }
+            await SaveSegmentAsync(segment);
         }
 
         private void InitializeVideoPreview()
@@ -601,37 +682,39 @@ namespace TwichNarezki
 
         private void RenderTimeline()
         {
-            _timelineCanvas.Children.Clear();
-            var duration = Math.Max(1, _durationSeconds);
-            var pixelsPerSecond = 2.4 * Math.Pow(1.65, _zoomSlider.Value - 1);
-            var width = Math.Max(800, duration * pixelsPerSecond);
-            _timelineCanvas.Width = width;
+            if (_timelineScroll.ViewportWidth <= 0)
+                return;
 
-            // Ровная сетка времени с адаптивным шагом
-            var tickSeconds = duration <= 30 ? 5 :
-                duration <= 120 ? 10 :
-                duration <= 300 ? 15 :
-                duration <= 600 ? 30 :
-                duration <= 1800 ? 60 :
-                duration <= 7200 ? 300 : 600;
+            var duration = Math.Max(1, _durationSeconds);
+            var viewportWidth = Math.Max(800, _timelineScroll.ViewportWidth);
+            var oldPixelsPerSecond = Math.Max(0.0001, _pixelsPerSecond);
+            var oldOffsetSeconds = _timelineScroll.HorizontalOffset / oldPixelsPerSecond;
+
+            // На первом уровне вся запись помещается в видимую ширину.
+            // Каждый следующий уровень увеличивает детализацию и включает прокрутку.
+            var fitPixelsPerSecond = viewportWidth / duration;
+            _pixelsPerSecond = fitPixelsPerSecond * Math.Pow(1.7, _zoomSlider.Value - 1);
+            var width = Math.Max(viewportWidth, duration * _pixelsPerSecond);
+            _timelineCanvas.Width = width;
+            _timelineCanvas.Children.Clear();
+
+            var targetTickSeconds = 85 / _pixelsPerSecond;
+            var magnitude = Math.Pow(10, Math.Floor(Math.Log10(Math.Max(0.001, targetTickSeconds))));
+            var normalized = targetTickSeconds / magnitude;
+            var tickSeconds = (normalized <= 1 ? 1 : normalized <= 2 ? 2 : normalized <= 5 ? 5 : 10) * magnitude;
+
             for (double t = 0; t <= duration; t += tickSeconds)
             {
-                var x = t / duration * width;
+                var x = t * _pixelsPerSecond;
                 _timelineCanvas.Children.Add(new Line
                 {
-                    X1 = x,
-                    X2 = x,
-                    Y1 = 29,
-                    Y2 = 170,
-                    Stroke = Brush("#3A4351"),
-                    StrokeThickness = 1
+                    X1 = x, X2 = x, Y1 = 29, Y2 = 170,
+                    Stroke = Brush("#E2E7EF"), StrokeThickness = 1
                 });
                 var tick = new TextBlock
                 {
-                    Text = FormatTime(t),
-                    FontSize = 10,
-                    Foreground = Brush("#AAB3C1"),
-                    FontFamily = new FontFamily("Consolas")
+                    Text = FormatTime(t), FontSize = 10,
+                    Foreground = Brush("#667386"), FontFamily = new FontFamily("Consolas")
                 };
                 Canvas.SetLeft(tick, Math.Min(x + 4, width - 48));
                 Canvas.SetTop(tick, 5);
@@ -640,139 +723,111 @@ namespace TwichNarezki
 
             var track = new Border
             {
-                Width = width,
-                Height = 70,
-                Background = Brush("#303845"),
-                CornerRadius = new CornerRadius(10),
-                BorderBrush = Brush("#465160"),
-                BorderThickness = new Thickness(1)
+                Width = width, Height = 70, Background = Brush("#F0F3F8"),
+                CornerRadius = new CornerRadius(7), BorderBrush = Brush("#DDE3EC"),
+                BorderThickness = new Thickness(1), IsHitTestVisible = false
             };
-            Canvas.SetLeft(track, 0);
-            Canvas.SetTop(track, 46);
+            Canvas.SetLeft(track, 0); Canvas.SetTop(track, 46);
             _timelineCanvas.Children.Add(track);
 
-            // Отдельная дорожка AI-кандидатов под категорийной разметкой.
             var aiTrack = new Border
             {
-                Width = width,
-                Height = 25,
-                Background = Brush("#342F49"),
-                CornerRadius = new CornerRadius(6),
-                BorderBrush = Brush("#51466F"),
-                BorderThickness = new Thickness(1)
+                Width = width, Height = 25, Background = Brush("#F3F0FA"),
+                CornerRadius = new CornerRadius(6), BorderBrush = Brush("#E3DDF1"),
+                BorderThickness = new Thickness(1), IsHitTestVisible = false
             };
-            Canvas.SetLeft(aiTrack, 0);
-            Canvas.SetTop(aiTrack, 122);
+            Canvas.SetLeft(aiTrack, 0); Canvas.SetTop(aiTrack, 122);
             _timelineCanvas.Children.Add(aiTrack);
 
             var aiLabel = new TextBlock
             {
-                Text = "AI",
-                FontSize = 9,
-                FontWeight = FontWeights.Bold,
-                Foreground = Brush("#C5B7FF")
+                Text = "AI", FontSize = 9, FontWeight = FontWeights.Bold,
+                Foreground = Brush("#7463A9"), IsHitTestVisible = false
             };
-            Canvas.SetLeft(aiLabel, 7);
-            Canvas.SetTop(aiLabel, 127);
+            Canvas.SetLeft(aiLabel, 7); Canvas.SetTop(aiLabel, 127);
             _timelineCanvas.Children.Add(aiLabel);
 
             foreach (var highlight in (_timeline.AIHighlights ?? new System.Collections.Generic.List<AIHighlightSegment>())
-                .Where(h => h.EndSeconds > h.StartSeconds)
-                .OrderBy(h => h.StartSeconds))
+                .Where(h => h.EndSeconds > h.StartSeconds).OrderBy(h => h.StartSeconds))
             {
                 var start = Math.Max(0, highlight.StartSeconds);
-                var end = Math.Max(start, highlight.EndSeconds);
-                var left = start / duration * width;
-                var highlightWidth = Math.Max(5, (end - start) / duration * width);
-                highlightWidth = Math.Min(highlightWidth, Math.Max(5, width - left));
+                var end = Math.Max(start, Math.Min(duration, highlight.EndSeconds));
+                var left = start * _pixelsPerSecond;
+                var markerWidth = Math.Max(5, (end - start) * _pixelsPerSecond);
+                markerWidth = Math.Min(markerWidth, Math.Max(5, width - left));
                 string aiColor = highlight.InterestScore >= 80 ? "#E85D75" :
-                    highlight.InterestScore >= 60 ? "#E69A36" : "#7C70C9";
-
+                    highlight.InterestScore >= 60 ? "#E69A36" : "#8878CC";
                 var marker = new Border
                 {
-                    Width = highlightWidth,
-                    Height = 17,
-                    Background = Brush(aiColor),
-                    CornerRadius = new CornerRadius(4),
-                    BorderBrush = Brush(Darken(aiColor)),
-                    BorderThickness = new Thickness(1),
-                    Cursor = Cursors.Hand,
+                    Width = markerWidth, Height = 17, Background = Brush(aiColor),
+                    CornerRadius = new CornerRadius(4), BorderBrush = Brush(Darken(aiColor)),
+                    BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
                     ToolTip = $"{highlight.ClipTitle}\n{highlight.EventType} • {highlight.Emotion}\nИнтересность: {highlight.InterestScore}/100\n{FormatTime(start)} — {FormatTime(end)}\n{highlight.Transcript}"
                 };
                 marker.MouseLeftButtonDown += (_, e) =>
                 {
+                    SelectSegment(new RecordingTimelineSegment
+                    {
+                        CategoryName = string.IsNullOrWhiteSpace(highlight.ClipTitle) ? "AI_Highlight" : highlight.ClipTitle,
+                        StartSeconds = highlight.StartSeconds, EndSeconds = highlight.EndSeconds
+                    });
                     SeekToTime(start);
                     e.Handled = true;
                 };
-
                 var menu = new ContextMenu();
                 var saveHighlight = new MenuItem { Header = "Сохранить AI-фрагмент на ПК" };
-                saveHighlight.Click += async (_, _) =>
+                saveHighlight.Click += async (_, _) => await SaveSegmentAsync(new RecordingTimelineSegment
                 {
-                    await SaveSegmentAsync(new RecordingTimelineSegment
-                    {
-                        CategoryName = string.IsNullOrWhiteSpace(highlight.ClipTitle)
-                            ? "AI_Highlight" : highlight.ClipTitle,
-                        StartSeconds = highlight.StartSeconds,
-                        EndSeconds = highlight.EndSeconds
-                    });
-                };
+                    CategoryName = string.IsNullOrWhiteSpace(highlight.ClipTitle) ? "AI_Highlight" : highlight.ClipTitle,
+                    StartSeconds = highlight.StartSeconds, EndSeconds = highlight.EndSeconds
+                });
                 menu.Items.Add(saveHighlight);
                 marker.ContextMenu = menu;
-
-                Canvas.SetLeft(marker, left);
-                Canvas.SetTop(marker, 126);
+                Canvas.SetLeft(marker, left); Canvas.SetTop(marker, 126);
                 _timelineCanvas.Children.Add(marker);
             }
 
             foreach (var segment in _timeline.Segments.OrderBy(s => s.StartSeconds))
             {
                 var start = Math.Max(0, segment.StartSeconds);
-                var end = Math.Max(start, segment.EndSeconds);
-                var left = start / duration * width;
-                var segmentWidth = Math.Max(3, (end - start) / duration * width);
+                var end = Math.Max(start, Math.Min(duration, segment.EndSeconds));
+                var left = start * _pixelsPerSecond;
+                var segmentWidth = Math.Max(3, (end - start) * _pixelsPerSecond);
                 segmentWidth = Math.Min(segmentWidth, Math.Max(3, width - left));
                 var color = IsHexColor(segment.ColorHex) ? segment.ColorHex! : "#7567D8";
                 var block = new Border
                 {
-                    Width = segmentWidth,
-                    Height = 54,
-                    Background = Brush(color),
-                    CornerRadius = new CornerRadius(8),
-                    BorderBrush = Brush(Darken(color)),
-                    BorderThickness = new Thickness(1),
-                    Padding = new Thickness(10, 0, 8, 0),
+                    Width = segmentWidth, Height = 54, Background = Brush(color),
+                    CornerRadius = new CornerRadius(6), BorderBrush = Brush(Darken(color)),
+                    BorderThickness = new Thickness(1), Padding = new Thickness(9, 0, 7, 0),
+                    Cursor = Cursors.Hand,
                     Child = new TextBlock
                     {
-                        Text = segment.CategoryName,
-                        FontSize = 12,
-                        FontWeight = FontWeights.SemiBold,
-                        Foreground = Brushes.White,
+                        Text = segment.CategoryName, FontSize = 11,
+                        FontWeight = FontWeights.SemiBold, Foreground = Brushes.White,
                         VerticalAlignment = VerticalAlignment.Center,
                         TextTrimming = TextTrimming.CharacterEllipsis
                     },
-                    ToolTip = $"{segment.CategoryName}\n{FormatTime(start)} — {FormatTime(end)}\nНажмите, чтобы перейти к началу"
+                    ToolTip = $"{segment.CategoryName}\n{FormatTime(start)} — {FormatTime(end)}\nНажмите, чтобы выбрать сегмент"
+                };
+                block.MouseLeftButtonDown += (_, e) =>
+                {
+                    SelectSegment(segment);
+                    SeekToTime(start);
+                    e.Handled = true;
                 };
                 var contextMenu = new ContextMenu();
-
-                var saveItem = new MenuItem
-                {
-                    Header = "Сохранить фрагмент на ПК"
-                };
-
-                saveItem.Click += async (_, _) =>
-                {
-                    await SaveSegmentAsync(segment);
-                };
-
+                var saveItem = new MenuItem { Header = "Сохранить фрагмент на ПК" };
+                saveItem.Click += async (_, _) => await SaveSegmentAsync(segment);
                 contextMenu.Items.Add(saveItem);
                 block.ContextMenu = contextMenu;
-
-                Canvas.SetLeft(block, left + 1);
-                Canvas.SetTop(block, 54);
+                Canvas.SetLeft(block, left + 1); Canvas.SetTop(block, 54);
                 _timelineCanvas.Children.Add(block);
             }
+
             RenderPlayhead();
+            Dispatcher.BeginInvoke(new Action(() =>
+                _timelineScroll.ScrollToHorizontalOffset(oldOffsetSeconds * _pixelsPerSecond)));
         }
 
         private void RenderPlayhead()
