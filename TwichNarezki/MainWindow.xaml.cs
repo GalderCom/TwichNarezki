@@ -15,6 +15,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using Microsoft.Win32;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
@@ -1825,6 +1826,20 @@ ForEach-Object {{
             }
         }
 
+        private void CensorRecording_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement element ||
+                element.Tag is not RecordingItem recording)
+                return;
+
+            MainContent.Visibility = Visibility.Collapsed;
+            RecordingsPage.Visibility = Visibility.Collapsed;
+            SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Visible;
+            SetCensorshipNavigation();
+            LoadCensorshipRecording(recording.FilePath);
+        }
+
         private void EditRecording_Click(
       object sender, RoutedEventArgs e)
         {
@@ -1850,9 +1865,20 @@ ForEach-Object {{
                 var timeline = _timeline.Load(videoPath);
 
                 _timelineEditor = new RecordingTimelineEditorView(
-         videoPath,
-         timeline,
-         _timeline);
+                    videoPath,
+                    timeline,
+                    _timeline,
+                    _isRecording);
+
+                _timelineEditor.CensorshipRequested += (path, start, end, seek) =>
+                {
+                    MainContent.Visibility = Visibility.Collapsed;
+                    RecordingsPage.Visibility = Visibility.Collapsed;
+                    SegmentationPage.Visibility = Visibility.Collapsed;
+                    CensorshipPage.Visibility = Visibility.Visible;
+                    SetCensorshipNavigation();
+                    LoadCensorshipRecording(path, start, end, seek);
+                };
 
                 _timelineEditor.RequestClose += (_, _) =>
                 {
@@ -1867,6 +1893,7 @@ ForEach-Object {{
                 MainContent.Visibility = Visibility.Collapsed;
                 RecordingsPage.Visibility = Visibility.Collapsed;
                 SegmentationPage.Visibility = Visibility.Visible;
+                CensorshipPage.Visibility = Visibility.Collapsed;
 
                 SetSegmentationNavigation();
             }
@@ -2188,6 +2215,8 @@ ForEach-Object {{
 
             SegmentationNavButton.Background = Brushes.Transparent;
             SegmentationNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            CensorshipNavButton.Background = Brushes.Transparent;
+            CensorshipNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
         }
 
         private void MainNav_Click(object sender, RoutedEventArgs e)
@@ -2195,6 +2224,7 @@ ForEach-Object {{
             MainContent.Visibility = Visibility.Visible;
             RecordingsPage.Visibility = Visibility.Collapsed;
             SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Collapsed;
             SetActiveNavigation(recordingsSelected: false);
         }
 
@@ -2203,9 +2233,88 @@ ForEach-Object {{
             MainContent.Visibility = Visibility.Collapsed;
             RecordingsPage.Visibility = Visibility.Visible;
             SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Collapsed;
             SetActiveNavigation(recordingsSelected: true);
 
             RefreshRecordings();
+        }
+
+        private void CensorshipNav_Click(object sender, RoutedEventArgs e)
+        {
+            MainContent.Visibility = Visibility.Collapsed;
+            RecordingsPage.Visibility = Visibility.Collapsed;
+            SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Visible;
+
+            SetCensorshipNavigation();
+        }
+
+        private void ChooseCensorshipRecording_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Выберите готовую запись для цензуры",
+                Filter = "Видео (*.mp4;*.ts;*.mkv;*.mov)|*.mp4;*.ts;*.mkv;*.mov|Все файлы (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+
+            if (dialog.ShowDialog(this) != true)
+                return;
+
+            LoadCensorshipRecording(dialog.FileName);
+        }
+
+        private void LoadCensorshipRecording(
+            string videoPath,
+            double clipStart = 0,
+            double clipEnd = double.MaxValue,
+            Action<double>? seek = null)
+        {
+            if (_isRecording &&
+                !string.IsNullOrWhiteSpace(_recorder.CurrentFile) &&
+                string.Equals(Path.GetFullPath(videoPath),
+                    Path.GetFullPath(_recorder.CurrentFile),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(this,
+                    "Нельзя запускать распознавание и экспорт для файла, который сейчас записывается. Выберите завершённую запись.",
+                    "Запись активна", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!File.Exists(videoPath))
+            {
+                MessageBox.Show(this, "Файл записи не найден.");
+                return;
+            }
+
+            try
+            {
+                _selectedRecordingPath = videoPath;
+                CensorshipHost.Content = new ProfanityCensorshipView(
+                    videoPath,
+                    clipStart,
+                    clipEnd,
+                    seek);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Не удалось открыть цензуру",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void SetCensorshipNavigation()
+        {
+            MainNavButton.Background = Brushes.Transparent;
+            MainNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            RecordingsNavButton.Background = Brushes.Transparent;
+            RecordingsNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            SegmentationNavButton.Background = Brushes.Transparent;
+            SegmentationNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            CensorshipNavButton.Background = new SolidColorBrush(Color.FromRgb(234, 234, 255));
+            CensorshipNavButton.Foreground = new SolidColorBrush(Color.FromRgb(91, 75, 206));
         }
 
         private async Task TestAIPipelineAsync(string videoPath)
@@ -2280,47 +2389,16 @@ ForEach-Object {{
         }
 
 
-        private async void ChanelNavButton(object sender, RoutedEventArgs e)
+        private void ChanelNavButton(object sender, RoutedEventArgs e)
         {
-            //await TestAIAnalysisAsync();
-            await TestAIPipelineAsync(@"D:\TwichNarezki\Recordings\T2X2_2026-11-28_19-27-53.mp4");
-        }
-        private async Task TestAIAnalysisAsync()
-        {
-            try
-            {
-                var ai = new AIAnalysisService();
-
-                bool available = await new AIModelManager().IsAvailableAsync();
-
-                if (!available)
-                {
-                    MessageBox.Show("Ollama не запущена!");
-                    return;
-                }
-
-                var result = await ai.AnalyzeSpeechAsync(
-                    "ДА КАК Я ЭТО ВЫИГРАЛ?!");
-
-                MessageBox.Show(
-                    $"Событие: {result.EventType}\n" +
-                    $"Эмоция: {result.Emotion}\n" +
-                    $"Интересность: {result.InterestScore}/100\n" +
-                    $"Описание: {result.Description}\n" +
-                    $"Название клипа: {result.ClipTitle}",
-                    "Результат AI-анализа");
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show(
-                    ex.ToString(),
-                    "Ошибка AI-анализа");
-            }
+            // Кнопка «Каналы» возвращает на главную страницу со списком стримеров.
+            MainNav_Click(sender, e);
         }
 
         private void ShowRecordingsPage()
         {
             SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Collapsed;
             MainContent.Visibility = Visibility.Collapsed;
             RecordingsPage.Visibility = Visibility.Visible;
             SetActiveNavigation(recordingsSelected: true);
@@ -2335,6 +2413,8 @@ ForEach-Object {{
             RecordingsNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
             SegmentationNavButton.Background = new SolidColorBrush(Color.FromRgb(234, 234, 255));
             SegmentationNavButton.Foreground = new SolidColorBrush(Color.FromRgb(91, 75, 206));
+            CensorshipNavButton.Background = Brushes.Transparent;
+            CensorshipNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
         }
         private async void Window_Closing(
             object? sender,

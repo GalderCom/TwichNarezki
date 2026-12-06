@@ -1,4 +1,3 @@
-﻿
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -27,22 +26,15 @@ namespace TwichNarezki.Services
             CancellationToken cancellationToken = default)
         {
             if (!File.Exists(PythonPath))
-                throw new FileNotFoundException(
-                    "Не найден Python из виртуального окружения.",
-                    PythonPath);
+                throw new FileNotFoundException("Не найден Python из виртуального окружения.", PythonPath);
 
             if (!File.Exists(ScriptPath))
-                throw new FileNotFoundException(
-                    "Не найден скрипт Whisper.",
-                    ScriptPath);
+                throw new FileNotFoundException("Не найден скрипт Whisper.", ScriptPath);
 
             if (!File.Exists(audioPath))
-                throw new FileNotFoundException(
-                    "Аудиофайл не найден.",
-                    audioPath);
+                throw new FileNotFoundException("Аудиофайл не найден.", audioPath);
 
-            string outputPath = Path.ChangeExtension(
-                audioPath, ".transcript.json");
+            string outputPath = Path.ChangeExtension(audioPath, ".transcript.json");
 
             var startInfo = new ProcessStartInfo
             {
@@ -57,20 +49,22 @@ namespace TwichNarezki.Services
             startInfo.ArgumentList.Add(audioPath);
             startInfo.ArgumentList.Add(outputPath);
 
-            using var process = new Process
-            {
-                StartInfo = startInfo
-            };
+            using var process = new Process { StartInfo = startInfo };
 
             if (!process.Start())
-                throw new InvalidOperationException(
-                    "Не удалось запустить Whisper.");
+                throw new InvalidOperationException("Не удалось запустить Whisper.");
 
-            Task<string> stdoutTask =
-                process.StandardOutput.ReadToEndAsync();
+            try
+            {
+                process.PriorityClass = ProcessPriorityClass.BelowNormal;
+            }
+            catch
+            {
+                // Сохраняем работу, даже если Windows не разрешила сменить приоритет.
+            }
 
-            Task<string> stderrTask =
-                process.StandardError.ReadToEndAsync();
+            Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+            Task<string> stderrTask = process.StandardError.ReadToEndAsync();
 
             try
             {
@@ -95,29 +89,18 @@ namespace TwichNarezki.Services
             string stderr = await stderrTask;
 
             if (process.ExitCode != 0)
-            {
                 throw new InvalidOperationException(
-                    "Ошибка распознавания Whisper:\n" + stderr +
-                    "\n" + stdout);
-            }
+                    "Ошибка распознавания Whisper:\n" + stderr + "\n" + stdout);
 
             if (!File.Exists(outputPath))
-            {
-                throw new FileNotFoundException(
-                    "Whisper завершился, но JSON не создан.",
-                    outputPath);
-            }
+                throw new FileNotFoundException("Whisper завершился, но JSON не создан.", outputPath);
 
-            string json = await File.ReadAllTextAsync(
-                outputPath, cancellationToken);
-
-            var result =
-                JsonSerializer.Deserialize<WhisperTranscriptionResult>(
-                    json, JsonOptions);
+            string json = await File.ReadAllTextAsync(outputPath, cancellationToken);
+            var result = JsonSerializer.Deserialize<WhisperTranscriptionResult>(
+                json, JsonOptions);
 
             if (result == null)
-                throw new InvalidOperationException(
-                    "Не удалось прочитать результат Whisper.");
+                throw new InvalidOperationException("Не удалось прочитать результат Whisper.");
 
             return result;
         }
@@ -126,18 +109,23 @@ namespace TwichNarezki.Services
     public sealed class WhisperTranscriptionResult
     {
         public string Language { get; set; } = "";
-
         public double Duration { get; set; }
-
         public List<WhisperTranscriptSegment> Segments { get; set; } = new();
     }
 
     public sealed class WhisperTranscriptSegment
     {
         public double Start { get; set; }
-
         public double End { get; set; }
-
         public string Text { get; set; } = "";
+        public List<WhisperWordTimestamp> Words { get; set; } = new();
+    }
+
+    public sealed class WhisperWordTimestamp
+    {
+        public double Start { get; set; }
+        public double End { get; set; }
+        public string Word { get; set; } = "";
+        public double Probability { get; set; }
     }
 }

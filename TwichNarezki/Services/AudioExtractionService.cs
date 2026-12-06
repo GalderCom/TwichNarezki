@@ -1,4 +1,3 @@
-﻿
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -17,15 +16,15 @@ namespace TwichNarezki.Services
             CancellationToken cancellationToken = default)
         {
             if (!File.Exists(FfmpegPath))
-                throw new FileNotFoundException(
-                    "Не найден FFmpeg.", FfmpegPath);
+                throw new FileNotFoundException("Не найден FFmpeg.", FfmpegPath);
 
             if (!File.Exists(videoPath))
-                throw new FileNotFoundException(
-                    "Видеозапись не найдена.", videoPath);
+                throw new FileNotFoundException("Видеозапись не найдена.", videoPath);
 
-            string outputPath = Path.ChangeExtension(
-                videoPath, ".wav");
+            using IDisposable mediaLease =
+                await BackgroundWorkCoordinator.EnterMediaAsync(cancellationToken);
+
+            string outputPath = Path.ChangeExtension(videoPath, ".wav");
 
             var startInfo = new ProcessStartInfo
             {
@@ -48,20 +47,22 @@ namespace TwichNarezki.Services
             startInfo.ArgumentList.Add("pcm_s16le");
             startInfo.ArgumentList.Add(outputPath);
 
-            using var process = new Process
-            {
-                StartInfo = startInfo
-            };
+            using var process = new Process { StartInfo = startInfo };
 
             if (!process.Start())
-                throw new InvalidOperationException(
-                    "Не удалось запустить FFmpeg.");
+                throw new InvalidOperationException("Не удалось запустить FFmpeg.");
 
-            Task<string> stdoutTask =
-                process.StandardOutput.ReadToEndAsync();
+            try
+            {
+                process.PriorityClass = ProcessPriorityClass.BelowNormal;
+            }
+            catch
+            {
+                // На некоторых системах изменение приоритета запрещено.
+            }
 
-            Task<string> stderrTask =
-                process.StandardError.ReadToEndAsync();
+            Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+            Task<string> stderrTask = process.StandardError.ReadToEndAsync();
 
             try
             {
@@ -86,12 +87,10 @@ namespace TwichNarezki.Services
             await stdoutTask;
 
             if (process.ExitCode != 0)
-                throw new InvalidOperationException(
-                    "Ошибка извлечения аудио:\n" + stderr);
+                throw new InvalidOperationException("Ошибка извлечения аудио:\n" + stderr);
 
             if (!File.Exists(outputPath))
-                throw new FileNotFoundException(
-                    "FFmpeg не создал WAV-файл.", outputPath);
+                throw new FileNotFoundException("FFmpeg не создал WAV-файл.", outputPath);
 
             return outputPath;
         }

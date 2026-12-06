@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TwichNarezki")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+66ca433f856ffb4daac632d2d1a484d9750ffe8a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ccaac1f460d4170166433ffd4cecf6ba2d3b1ac4")]
 [assembly: System.Reflection.AssemblyProductAttribute("TwichNarezki")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TwichNarezki")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

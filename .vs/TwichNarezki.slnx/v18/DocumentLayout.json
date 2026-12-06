@@ -3,6 +3,10 @@
   "WorkspaceRootPath": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\",
   "Documents": [
     {
+      "AbsoluteMoniker": "D:0:0:{B4081851-B243-0337-F31A-D4D569CB8D65}|TwichNarezki\\TwichNarezki.csproj|c:\\users\\galdercom\\source\\repos\\twichnarezki\\twichnarezki\\services\\recordingtimelineeditorwindow.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{B4081851-B243-0337-F31A-D4D569CB8D65}|TwichNarezki\\TwichNarezki.csproj|solutionrelative:twichnarezki\\services\\recordingtimelineeditorwindow.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
       "AbsoluteMoniker": "D:0:0:{B4081851-B243-0337-F31A-D4D569CB8D65}|TwichNarezki\\TwichNarezki.csproj|c:\\users\\galdercom\\source\\repos\\twichnarezki\\twichnarezki\\services\\recordingtimelineservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{B4081851-B243-0337-F31A-D4D569CB8D65}|TwichNarezki\\TwichNarezki.csproj|solutionrelative:twichnarezki\\services\\recordingtimelineservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
@@ -67,19 +71,32 @@
             {
               "$type": "Document",
               "DocumentIndex": 0,
+              "Title": "RecordingTimelineEditorWindow.cs",
+              "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\RecordingTimelineEditorWindow.cs",
+              "RelativeDocumentMoniker": "TwichNarezki\\Services\\RecordingTimelineEditorWindow.cs",
+              "ToolTip": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\RecordingTimelineEditorWindow.cs",
+              "RelativeToolTip": "TwichNarezki\\Services\\RecordingTimelineEditorWindow.cs",
+              "ViewState": "AgIAAE0DAAAAAAAAAAASwF8DAABDAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-06T00:16:07.948Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
               "Title": "RecordingTimelineService.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\RecordingTimelineService.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\Services\\RecordingTimelineService.cs",
               "ToolTip": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\RecordingTimelineService.cs",
               "RelativeToolTip": "TwichNarezki\\Services\\RecordingTimelineService.cs",
-              "ViewState": "AgIAAAwAAAAAAAAAAAAuwBsAAABHAAAAAAAAAA==",
+              "ViewState": "AgIAAAwAAAAAAAAAAAAuwBsAAAAwAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-12-05T23:51:28.787Z",
               "EditorCaption": ""
             },
             {
               "$type": "Document",
-              "DocumentIndex": 2,
+              "DocumentIndex": 3,
               "Title": "AIAnalysisPipelineService.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\AIAnalysisPipelineService.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\Services\\AIAnalysisPipelineService.cs",
@@ -91,7 +108,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 3,
+              "DocumentIndex": 4,
               "Title": "AudioExtractionService.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\AudioExtractionService.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\Services\\AudioExtractionService.cs",
@@ -103,7 +120,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 4,
+              "DocumentIndex": 5,
               "Title": "WhisperTranscriptionService.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\WhisperTranscriptionService.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\Services\\WhisperTranscriptionService.cs",
@@ -115,7 +132,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 5,
+              "DocumentIndex": 6,
               "Title": "MainWindow.xaml",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\MainWindow.xaml",
               "RelativeDocumentMoniker": "TwichNarezki\\MainWindow.xaml",
@@ -126,7 +143,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 7,
+              "DocumentIndex": 8,
               "Title": "AIAnalysisService.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\AIAnalysisService.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\Services\\AIAnalysisService.cs",
@@ -138,7 +155,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 8,
+              "DocumentIndex": 9,
               "Title": "SegmentedRecordingService.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\SegmentedRecordingService.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\Services\\SegmentedRecordingService.cs",
@@ -150,7 +167,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 10,
+              "DocumentIndex": 11,
               "Title": "TwitchOAuthService.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\TwitchOAuthService.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\Services\\TwitchOAuthService.cs",
@@ -162,7 +179,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 9,
+              "DocumentIndex": 10,
               "Title": "streamers.json",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Resources\\streamers.json",
               "RelativeDocumentMoniker": "TwichNarezki\\Resources\\streamers.json",
@@ -174,7 +191,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 11,
+              "DocumentIndex": 12,
               "Title": "TwitchApiService.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\TwitchApiService.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\Services\\TwitchApiService.cs",
@@ -186,7 +203,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 6,
+              "DocumentIndex": 7,
               "Title": "TwitchEventSubService.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\Services\\TwitchEventSubService.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\Services\\TwitchEventSubService.cs",
@@ -198,7 +215,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 2,
               "Title": "MainWindow.xaml.cs",
               "DocumentMoniker": "C:\\Users\\GalderCom\\source\\repos\\TwichNarezki\\TwichNarezki\\MainWindow.xaml.cs",
               "RelativeDocumentMoniker": "TwichNarezki\\MainWindow.xaml.cs",
@@ -206,8 +223,7 @@
               "RelativeToolTip": "TwichNarezki\\MainWindow.xaml.cs",
               "ViewState": "AgIAAN8IAAAAAAAAAADgv+wIAAAOAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-28T15:09:47.25Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-11-28T15:09:47.25Z"
             }
           ]
         }

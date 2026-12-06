@@ -375,6 +375,16 @@ public sealed class SegmentedRecordingService : IAsyncDisposable
             using var process = Process.Start(info)
                 ?? throw new InvalidOperationException("Не удалось запустить FFmpeg.");
 
+            // Экспорт во время стрима не должен конкурировать с записью за CPU.
+            try
+            {
+                process.PriorityClass = ProcessPriorityClass.BelowNormal;
+            }
+            catch
+            {
+                // Если Windows запрещает смену приоритета, экспорт всё равно продолжается.
+            }
+
             string errors = await process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
 

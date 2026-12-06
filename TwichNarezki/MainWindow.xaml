@@ -162,8 +162,8 @@
         Style="{StaticResource NavButton}"
         Click="SegmentationNav_Click"/>
 
-                    <Button Content="🛡  Цензура"
-        Style="{StaticResource NavButton}"/>
+                    <Button x:Name="CensorshipNavButton" Content="🛡  Цензура"
+        Style="{StaticResource NavButton}" Click="CensorshipNav_Click"/>
 
                     <Button Content="▶  YouTube"
         Style="{StaticResource NavButton}"/>
@@ -645,6 +645,13 @@
                                                                                 Background="#EAE7FF" Foreground="#6554D9"
                                                                                 BorderThickness="0" Cursor="Hand"
                                                                                 Click="OpenRecording_Click"/>
+                                                                            <Button Content="🛡" Tag="{Binding Recording}"
+                                                                                Width="30" Height="27" Padding="0"
+                                                                                Margin="5,0,0,0"
+                                                                                Background="#E8F4EE" Foreground="#278354"
+                                                                                BorderThickness="0" Cursor="Hand"
+                                                                                ToolTip="Открыть запись в цензуре"
+                                                                                Click="CensorRecording_Click"/>
                                                                             <Button Content="✕" Tag="{Binding Recording}"
                                                                                 Width="30" Height="27" Padding="0"
                                                                                 Margin="5,0,0,0"
@@ -721,6 +728,46 @@
                 <TextBlock Text="Откройте любую запись и нажмите ✎, чтобы загрузить её таймлайн."
                            FontSize="15" Foreground="#88889A"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </ContentControl>
+        </Grid>
+
+        <!-- ВСТРОЕННАЯ СТРАНИЦА ЦЕНЗУРЫ -->
+        <Grid x:Name="CensorshipPage"
+              Grid.Column="1"
+              Margin="30,20,30,20"
+              Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,16" LastChildFill="False">
+                <StackPanel DockPanel.Dock="Left">
+                    <TextBlock Text="Цензура" FontSize="30" FontWeight="Bold" Foreground="#252538"/>
+                    <TextBlock Text="Поиск ненормативной лексики, проверка слов и экспорт очищенной записи"
+                               FontSize="14" Foreground="#88889A" Margin="0,5,0,0"/>
+                </StackPanel>
+                <Button x:Name="ChooseCensorshipRecordingButton"
+                        DockPanel.Dock="Right"
+                        Content="Выбрать запись"
+                        Style="{StaticResource PrimaryButton}"
+                        Padding="16,9"
+                        Margin="12,0,0,0"
+                        Click="ChooseCensorshipRecording_Click"/>
+            </DockPanel>
+
+            <ContentControl x:Name="CensorshipHost" Grid.Row="1">
+                <Border Background="White" CornerRadius="14" Padding="30">
+                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock Text="🛡" FontSize="42" HorizontalAlignment="Center"/>
+                        <TextBlock Text="Выберите готовую запись для проверки"
+                                   FontSize="18" FontWeight="SemiBold" Foreground="#252538"
+                                   HorizontalAlignment="Center" Margin="0,12,0,6"/>
+                        <TextBlock Text="Транскрипция будет взята из общего кэша, если он уже создан."
+                                   FontSize="13" Foreground="#88889A"
+                                   TextAlignment="Center" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
             </ContentControl>
         </Grid>
 
