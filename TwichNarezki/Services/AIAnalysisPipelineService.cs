@@ -161,8 +161,27 @@ namespace TwichNarezki.Services
 
             try
             {
-                return await _whisperService.TranscribeAsync(
-                    audioPath, cancellationToken);
+                WhisperTranscriptionResult transcription =
+                    await _whisperService.TranscribeAsync(
+                        audioPath, cancellationToken);
+
+                // Сохраняем единый кэш рядом с исходной записью.
+                // Его повторно используют анализ хайлайтов и цензура.
+                string json = JsonSerializer.Serialize(
+                    transcription, CacheJsonOptions);
+                string temporaryPath = cachePath + ".tmp";
+
+                await File.WriteAllTextAsync(
+                    temporaryPath, json, cancellationToken);
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (File.Exists(cachePath))
+                    File.Move(temporaryPath, cachePath, true);
+                else
+                    File.Move(temporaryPath, cachePath);
+
+                return transcription;
             }
             finally
             {
@@ -174,6 +193,18 @@ namespace TwichNarezki.Services
                 catch
                 {
                     // Если WAV занят, оставляем его для последующей очистки.
+                }
+
+                try
+                {
+                    string temporaryTranscriptPath =
+                        Path.ChangeExtension(audioPath, ".transcript.json");
+                    if (File.Exists(temporaryTranscriptPath))
+                        File.Delete(temporaryTranscriptPath);
+                }
+                catch
+                {
+                    // Общий кэш уже сохранён; временный JSON можно удалить позже.
                 }
             }
         }
