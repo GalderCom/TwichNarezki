@@ -430,6 +430,17 @@ namespace TwichNarezki
             _segmentStartBox.Text = FormatTime(segment.StartSeconds);
             _segmentEndBox.Text = FormatTime(segment.EndSeconds);
             _segmentTitleBox.Text = segment.CategoryName;
+            RenderTimeline();
+        }
+
+        private bool IsSelectedSegment(double start, double end, string title)
+        {
+            if (_selectedSegment == null)
+                return false;
+
+            return Math.Abs(_selectedSegment.StartSeconds - start) < 0.15 &&
+                   Math.Abs(_selectedSegment.EndSeconds - end) < 0.15 &&
+                   string.Equals(_selectedSegment.CategoryName, title, StringComparison.Ordinal);
         }
 
         private static bool TryParseSegmentTime(string value, out double seconds)
@@ -820,18 +831,22 @@ namespace TwichNarezki
                 markerWidth = Math.Min(markerWidth, Math.Max(5, width - left));
                 string aiColor = highlight.InterestScore >= 80 ? "#E85D75" :
                     highlight.InterestScore >= 60 ? "#E69A36" : "#8878CC";
+                string aiTitle = string.IsNullOrWhiteSpace(highlight.ClipTitle) ? "AI_Highlight" : highlight.ClipTitle;
+                bool aiSelected = IsSelectedSegment(highlight.StartSeconds, highlight.EndSeconds, aiTitle);
                 var marker = new Border
                 {
                     Width = markerWidth, Height = 17, Background = Brush(aiColor),
-                    CornerRadius = new CornerRadius(4), BorderBrush = Brush(Darken(aiColor)),
-                    BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
+                    CornerRadius = new CornerRadius(4),
+                    BorderBrush = aiSelected ? Brush("#172B4D") : Brush(Darken(aiColor)),
+                    BorderThickness = aiSelected ? new Thickness(3) : new Thickness(1),
+                    Cursor = Cursors.Hand,
                     ToolTip = $"{highlight.ClipTitle}\n{highlight.EventType} • {highlight.Emotion}\nИнтересность: {highlight.InterestScore}/100\n{FormatTime(start)} — {FormatTime(end)}\n{highlight.Transcript}"
                 };
                 marker.MouseLeftButtonDown += (_, e) =>
                 {
                     SelectSegment(new RecordingTimelineSegment
                     {
-                        CategoryName = string.IsNullOrWhiteSpace(highlight.ClipTitle) ? "AI_Highlight" : highlight.ClipTitle,
+                        CategoryName = aiTitle,
                         StartSeconds = highlight.StartSeconds, EndSeconds = highlight.EndSeconds
                     });
                     SeekToTime(start);
@@ -858,11 +873,14 @@ namespace TwichNarezki
                 var segmentWidth = Math.Max(3, (end - start) * _pixelsPerSecond);
                 segmentWidth = Math.Min(segmentWidth, Math.Max(3, width - left));
                 var color = IsHexColor(segment.ColorHex) ? segment.ColorHex! : "#7567D8";
+                bool isSelected = IsSelectedSegment(segment.StartSeconds, segment.EndSeconds, segment.CategoryName);
                 var block = new Border
                 {
                     Width = segmentWidth, Height = 54, Background = Brush(color),
-                    CornerRadius = new CornerRadius(6), BorderBrush = Brush(Darken(color)),
-                    BorderThickness = new Thickness(1), Padding = new Thickness(9, 0, 7, 0),
+                    CornerRadius = new CornerRadius(6),
+                    BorderBrush = isSelected ? Brush("#14243D") : Brush(Darken(color)),
+                    BorderThickness = isSelected ? new Thickness(3) : new Thickness(1),
+                    Padding = new Thickness(9, 0, 7, 0),
                     Cursor = Cursors.Hand,
                     Child = new TextBlock
                     {
