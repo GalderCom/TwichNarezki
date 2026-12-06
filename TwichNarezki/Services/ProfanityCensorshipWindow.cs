@@ -385,10 +385,12 @@ namespace TwichNarezki
             {
                 _applyButton.IsEnabled = false;
                 _status.Text = "Создаю цензурированную копию...";
+                // Whisper timestamps can start slightly after the audible consonant.
+                // Extend the mute interval before the word, but keep the tail short.
                 string expression = string.Join("+", selected.Select(w =>
                 {
-                    double start = Math.Max(0, w.Start - _clipStart - 0.06);
-                    double end = Math.Max(start + 0.08, w.End - _clipStart + 0.08);
+                    double start = Math.Max(0, w.Start - _clipStart - 0.18);
+                    double end = Math.Max(start + 0.12, w.End - _clipStart + 0.10);
                     return $"between(t\\,{start.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}\\,{end.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)})";
                 }));
 
@@ -403,23 +405,23 @@ namespace TwichNarezki
 
                 Add("-y");
                 Add("-ss");
-                Add(_clipStart.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                Add(_clipStart.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
                 Add("-i");
                 Add(_videoPath);
                 Add("-t");
-                Add((_clipEnd - _clipStart).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                Add((_clipEnd - _clipStart).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture));
                 Add("-filter_complex");
-                string clipDuration = (_clipEnd - _clipStart).ToString(
+
+                string duration = (_clipEnd - _clipStart).ToString(
                     "0.000", System.Globalization.CultureInfo.InvariantCulture);
 
-                // Важно: timeline enable=false пропускает исходный сигнал без изменений.
-                // Поэтому одного volume=0.22:enable=... недостаточно: вне интервалов
-                // синусоидальный источник оставался бы слышен на полной громкости.
-                // Сначала обнуляем тон ВНЕ отмеченных слов, затем включаем его только ВНУТРИ.
-                Add($"[0:a]volume=0:enable='{expression}'[clean];" +
-                    $"sine=frequency=880:sample_rate=48000:duration={clipDuration}," +
-                    $"volume=0:enable='not({expression})'," +
-                    $"volume=0.16:enable='{expression}'[beep];" +
+                // Do NOT use volume:enable here. With enable=false FFmpeg bypasses
+                // the filter and passes the original audio through unchanged.
+                // Use a time-dependent volume expression so the original voice is
+                // attenuated only while the generated beep is active.
+                Add($"[0:a]asetpts=PTS-STARTPTS,volume=volume='if(gt({expression},0),0,1)':eval=frame[clean];" +
+                    $"sine=frequency=880:sample_rate=48000:duration={duration}," +
+                    $"volume=volume='if(gt({expression},0),0.16,0)':eval=frame[beep];" +
                     "[clean][beep]amix=inputs=2:duration=first:dropout_transition=0[aout]");
                 Add("-map"); Add("0:v:0");
                 Add("-map"); Add("[aout]");
