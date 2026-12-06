@@ -179,6 +179,7 @@ namespace TwichNarezki
                         // Совместимость с JSON без word_timestamps:
                         // делим временной интервал сегмента между его словами.
                         var tokens = Regex.Matches(segment.Text ?? "", @"\S+")
+                            .Cast<Match>()
                             .Select(m => m.Value)
                             .ToList();
 
@@ -357,7 +358,7 @@ namespace TwichNarezki
 
         private void AddSegmentTextFallback(string? text, double segmentStart, double segmentEnd)
         {
-            var tokens = Regex.Matches(text ?? "", @"[\\p{L}\\p{M}]+")
+            var tokens = Regex.Matches(text ?? "", @"[\p{L}\p{M}]+")
                 .Cast<Match>()
                 .ToList();
 
