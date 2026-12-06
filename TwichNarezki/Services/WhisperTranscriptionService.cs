@@ -139,5 +139,18 @@ namespace TwichNarezki.Services
         public double End { get; set; }
 
         public string Text { get; set; } = "";
+
+        public List<WhisperWordTimestamp> Words { get; set; } = new();
+    }
+
+    public sealed class WhisperWordTimestamp
+    {
+        public double Start { get; set; }
+
+        public double End { get; set; }
+
+        public string Word { get; set; } = "";
+
+        public double Probability { get; set; }
     }
 }
