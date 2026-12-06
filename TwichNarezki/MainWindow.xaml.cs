@@ -1826,6 +1826,20 @@ ForEach-Object {{
             }
         }
 
+        private void CensorRecording_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement element ||
+                element.Tag is not RecordingItem recording)
+                return;
+
+            MainContent.Visibility = Visibility.Collapsed;
+            RecordingsPage.Visibility = Visibility.Collapsed;
+            SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Visible;
+            SetCensorshipNavigation();
+            LoadCensorshipRecording(recording.FilePath);
+        }
+
         private void EditRecording_Click(
       object sender, RoutedEventArgs e)
         {
@@ -2190,6 +2204,8 @@ ForEach-Object {{
 
             SegmentationNavButton.Background = Brushes.Transparent;
             SegmentationNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            CensorshipNavButton.Background = Brushes.Transparent;
+            CensorshipNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
         }
 
         private void MainNav_Click(object sender, RoutedEventArgs e)
@@ -2386,6 +2402,8 @@ ForEach-Object {{
             RecordingsNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
             SegmentationNavButton.Background = new SolidColorBrush(Color.FromRgb(234, 234, 255));
             SegmentationNavButton.Foreground = new SolidColorBrush(Color.FromRgb(91, 75, 206));
+            CensorshipNavButton.Background = Brushes.Transparent;
+            CensorshipNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
         }
         private async void Window_Closing(
             object? sender,
