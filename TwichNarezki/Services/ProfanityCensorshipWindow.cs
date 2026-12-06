@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
@@ -24,6 +25,12 @@ namespace TwichNarezki
         private readonly TextBlock _status = new();
         private readonly Button _applyButton = new();
         private readonly List<ProfanityWord> _detected = new();
+
+        private static readonly JsonSerializerOptions TranscriptJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            WriteIndented = true
+        };
 
         // Корни распространённых русских обсценных слов и производных.
         // Сопоставление выполняется по нормализованному отдельному токену,
@@ -130,24 +137,12 @@ namespace TwichNarezki
             try
             {
                 _applyButton.IsEnabled = false;
-                _status.Text = "Извлекаю звук и распознаю речь на GPU...";
-                var audioService = new AudioExtractionService();
-                string wavPath = await audioService.ExtractAudioAsync(_videoPath);
-                WhisperTranscriptionResult transcription;
-                try
-                {
-                    transcription = await new WhisperTranscriptionService().TranscribeAsync(wavPath);
-                }
-                finally
-                {
-                    try { if (File.Exists(wavPath)) File.Delete(wavPath); } catch { }
-                    try
-                    {
-                        string jsonPath = Path.ChangeExtension(wavPath, ".transcript.json");
-                        if (File.Exists(jsonPath)) File.Delete(jsonPath);
-                    }
-                    catch { }
-                }
+                _status.Text = "Проверяю кэш распознавания...";
+                using IDisposable aiLease =
+                    await BackgroundWorkCoordinator.EnterAiAsync();
+
+                WhisperTranscriptionResult transcription =
+                    await LoadOrCreateTranscriptionAsync();
 
                 _detected.Clear();
 
@@ -353,6 +348,76 @@ namespace TwichNarezki
             finally
             {
                 _applyButton.IsEnabled = true;
+            }
+        }
+
+
+        private async Task<WhisperTranscriptionResult> LoadOrCreateTranscriptionAsync()
+        {
+            string cachePath = Path.ChangeExtension(_videoPath, ".transcript.json");
+            var videoInfo = new FileInfo(_videoPath);
+
+            if (File.Exists(cachePath))
+            {
+                var cacheInfo = new FileInfo(cachePath);
+                if (cacheInfo.LastWriteTimeUtc >= videoInfo.LastWriteTimeUtc)
+                {
+                    try
+                    {
+                        string cachedJson = await File.ReadAllTextAsync(cachePath);
+                        var cached = JsonSerializer.Deserialize<WhisperTranscriptionResult>(
+                            cachedJson, TranscriptJsonOptions);
+
+                        if (cached != null && cached.Duration > 0 &&
+                            cached.Segments != null)
+                        {
+                            _status.Text = "Использую готовую транскрипцию записи...";
+                            return cached;
+                        }
+                    }
+                    catch (JsonException)
+                    {
+                        // Повреждённый или старый кэш будет создан заново.
+                    }
+                }
+            }
+
+            _status.Text = "Извлекаю звук и распознаю речь на GPU...";
+            string wavPath = await new AudioExtractionService().ExtractAudioAsync(_videoPath);
+
+            try
+            {
+                var transcription = await new WhisperTranscriptionService()
+                    .TranscribeAsync(wavPath);
+
+                string json = JsonSerializer.Serialize(
+                    transcription, TranscriptJsonOptions);
+                string tempPath = cachePath + ".tmp";
+                await File.WriteAllTextAsync(tempPath, json);
+
+                if (File.Exists(cachePath))
+                    File.Move(tempPath, cachePath, true);
+                else
+                    File.Move(tempPath, cachePath);
+
+                return transcription;
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(wavPath))
+                        File.Delete(wavPath);
+                }
+                catch { }
+
+                try
+                {
+                    string wavJsonPath = Path.ChangeExtension(wavPath, ".transcript.json");
+                    if (File.Exists(wavJsonPath))
+                        File.Delete(wavJsonPath);
+                }
+                catch { }
             }
         }
 
