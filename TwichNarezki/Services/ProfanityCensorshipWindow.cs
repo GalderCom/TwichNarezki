@@ -385,14 +385,25 @@ namespace TwichNarezki
             {
                 _applyButton.IsEnabled = false;
                 _status.Text = "Создаю цензурированную копию...";
-                // Whisper timestamps can start slightly after the audible consonant.
-                // Extend the mute interval before the word, but keep the tail short.
-                string expression = string.Join("+", selected.Select(w =>
+                // Keep the correction small: large negative offsets make the beep
+                // audible before the actual word. A short envelope avoids hard clicks.
+                var wordIntervals = selected.Select(w =>
                 {
-                    double start = Math.Max(0, w.Start - _clipStart - 0.18);
-                    double end = Math.Max(start + 0.12, w.End - _clipStart + 0.10);
-                    return $"between(t\\,{start.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)}\\,{end.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)})";
-                }));
+                    double start = Math.Max(0, w.Start - _clipStart - 0.035);
+                    double end = Math.Max(start + 0.08, w.End - _clipStart + 0.035);
+                    string s = start.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+                    string e = end.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
+                    return (Start: s, End: e);
+                }).ToList();
+
+                string muteExpression = string.Join("+", wordIntervals.Select(interval =>
+                    $"between(t\\,{interval.Start}\\,{interval.End})"));
+
+                // 25 ms fade-in and 45 ms fade-out on each beep interval.
+                // Lower frequency and amplitude make the tone less piercing.
+                string beepExpression = string.Join("+", wordIntervals.Select(interval =>
+                    $"if(between(t\\,{interval.Start}\\,{interval.End})\\," +
+                    $"0.075*min(1\\,min((t-{interval.Start})/0.025\\,({interval.End}-t)/0.045))\\,0)"));
 
                 var info = new ProcessStartInfo
                 {
@@ -415,13 +426,11 @@ namespace TwichNarezki
                 string duration = (_clipEnd - _clipStart).ToString(
                     "0.000", System.Globalization.CultureInfo.InvariantCulture);
 
-                // Do NOT use volume:enable here. With enable=false FFmpeg bypasses
-                // the filter and passes the original audio through unchanged.
-                // Use a time-dependent volume expression so the original voice is
-                // attenuated only while the generated beep is active.
-                Add($"[0:a]asetpts=PTS-STARTPTS,volume=volume='if(gt({expression},0),0,1)':eval=frame[clean];" +
-                    $"sine=frequency=880:sample_rate=48000:duration={duration}," +
-                    $"volume=volume='if(gt({expression},0),0.16,0)':eval=frame[beep];" +
+                // Explicit per-frame expressions are used instead of enable=.
+                // This guarantees silence outside marked words and a smooth beep envelope.
+                Add($"[0:a]asetpts=PTS-STARTPTS,volume=volume='if(gt({muteExpression},0),0,1)':eval=frame[clean];" +
+                    $"sine=frequency=620:sample_rate=48000:duration={duration},lowpass=f=1100," +
+                    $"volume=volume='{beepExpression}':eval=frame[beep];" +
                     "[clean][beep]amix=inputs=2:duration=first:dropout_transition=0[aout]");
                 Add("-map"); Add("0:v:0");
                 Add("-map"); Add("[aout]");
