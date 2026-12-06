@@ -129,36 +129,45 @@ namespace TwichNarezki
 
         private void BuildInterface()
         {
-            var root = new Grid { Margin = new Thickness(28, 22, 28, 24), Background = Brush("#F6F8FC") };
+            // Редактор без медиатеки: всё пространство отдано предпросмотру и таймлайну.
+            Background = Brush("#1D212B");
+
+            var root = new Grid
+            {
+                Margin = new Thickness(18, 14, 18, 16),
+                Background = Brush("#1D212B")
+            };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(285) });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(270) });
 
-            // Верхняя панель
-            var header = new Grid { Margin = new Thickness(0, 0, 0, 16) };
+            // Верхняя панель редактора
+            var header = new Grid { Margin = new Thickness(2, 0, 2, 14) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
             var titleStack = new StackPanel();
             titleStack.Children.Add(new TextBlock
             {
-                Text = "Монтаж и сегментация",
-                FontSize = 25,
+                Text = "ВИДЕО РЕДАКТОР",
+                FontSize = 11,
                 FontWeight = FontWeights.Bold,
-                Foreground = Brush("#202334")
+                Foreground = Brush("#8993A5")
             });
             titleStack.Children.Add(new TextBlock
             {
                 Text = System.IO.Path.GetFileName(_videoPath),
-                FontSize = 12,
-                Foreground = Brush("#85899A"),
-                Margin = new Thickness(1, 4, 0, 0)
+                FontSize = 19,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = Brush("#F2F4F8"),
+                Margin = new Thickness(0, 3, 0, 0)
             });
             header.Children.Add(titleStack);
 
-            var analyzeButton = MakeButton("✦  Найти хайлайты", "#EAE7FF", "#5948C7");
-            analyzeButton.Padding = new Thickness(15, 9, 15, 9);
+            var analyzeButton = MakeButton("✦  Найти хайлайты", "#34304F", "#C9BFFF");
+            analyzeButton.Padding = new Thickness(16, 10, 16, 10);
             analyzeButton.Margin = new Thickness(0, 0, 10, 0);
             analyzeButton.VerticalAlignment = VerticalAlignment.Center;
             analyzeButton.IsEnabled = !_isRecordingSource;
@@ -169,46 +178,47 @@ namespace TwichNarezki
             Grid.SetColumn(analyzeButton, 1);
             header.Children.Add(analyzeButton);
 
-            var backButton = MakeButton("←  К записям", "#E8EAF1", "#41465A");
-            backButton.Padding = new Thickness(15, 9, 15, 9);
+            var backButton = MakeButton("←  К записям", "#303642", "#E1E5EC");
+            backButton.Padding = new Thickness(16, 10, 16, 10);
             backButton.VerticalAlignment = VerticalAlignment.Center;
             backButton.Click += (_, _) => RequestClose?.Invoke(this, EventArgs.Empty);
             Grid.SetColumn(backButton, 2);
             header.Children.Add(backButton);
             root.Children.Add(header);
 
-            // Большое, чистое окно предпросмотра
-            var preview = new Border
+            // Большой предпросмотр без боковой медиатеки
+            var previewShell = new Border
             {
-                Background = Brush("#101522"),
-                CornerRadius = new CornerRadius(14),
-                ClipToBounds = true,
-                BorderBrush = Brush("#D9DFEA"),
+                Background = Brush("#090C12"),
+                CornerRadius = new CornerRadius(10),
+                BorderBrush = Brush("#343B49"),
                 BorderThickness = new Thickness(1),
+                Padding = new Thickness(1),
+                ClipToBounds = true,
                 Child = _videoView
             };
             _videoView.HorizontalAlignment = HorizontalAlignment.Stretch;
             _videoView.VerticalAlignment = VerticalAlignment.Stretch;
-            Grid.SetRow(preview, 1);
-            root.Children.Add(preview);
+            Grid.SetRow(previewShell, 1);
+            root.Children.Add(previewShell);
 
-
-            // Единая панель управления воспроизведением
+            // Транспорт: воспроизведение, позиция и текущее время
             var transport = new Grid
             {
                 Height = 62,
-                Margin = new Thickness(0, 12, 0, 14),
-                Background = Brushes.White
+                Margin = new Thickness(0, 10, 0, 12),
+                Background = Brush("#272D38")
             };
             transport.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             transport.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             transport.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
             var playButton = new Button
             {
                 Width = 42,
                 Height = 42,
                 Margin = new Thickness(10, 0, 16, 0),
-                Background = Brush("#4F46E5"),
+                Background = Brush("#E85D75"),
                 Foreground = Brushes.White,
                 BorderThickness = new Thickness(0),
                 Cursor = Cursors.Hand,
@@ -222,7 +232,7 @@ namespace TwichNarezki
             _positionSlider.Minimum = 0;
             _positionSlider.Maximum = Math.Max(1, _durationSeconds);
             _positionSlider.VerticalAlignment = VerticalAlignment.Center;
-            _positionSlider.Margin = new Thickness(0, 0, 14, 0);
+            _positionSlider.Margin = new Thickness(0, 0, 16, 0);
             _positionSlider.PreviewMouseLeftButtonDown += (_, _) => _isDragging = true;
             _positionSlider.PreviewMouseLeftButtonUp += (_, _) =>
             {
@@ -243,30 +253,23 @@ namespace TwichNarezki
 
             _timeText.Text = "00:00  /  " + FormatTime(_durationSeconds);
             _timeText.FontFamily = new FontFamily("Consolas");
-            _timeText.FontSize = 12;
-            _timeText.Foreground = Brush("#555B70");
+            _timeText.FontSize = 13;
+            _timeText.Foreground = Brush("#E6EAF0");
             _timeText.VerticalAlignment = VerticalAlignment.Center;
-            _timeText.Margin = new Thickness(0, 0, 16, 0);
+            _timeText.Margin = new Thickness(0, 0, 18, 0);
             Grid.SetColumn(_timeText, 2);
             transport.Children.Add(_timeText);
             Grid.SetRow(transport, 2);
             root.Children.Add(transport);
 
-            // Нижняя область таймлайна
+            // Нижняя рабочая область таймлайна
             var timelineCard = new Border
             {
-                Background = Brushes.White,
-                CornerRadius = new CornerRadius(16),
-                BorderBrush = Brush("#E1E6F0"),
+                Background = Brush("#272D38"),
+                CornerRadius = new CornerRadius(10),
+                BorderBrush = Brush("#394251"),
                 BorderThickness = new Thickness(1),
-                Padding = new Thickness(20, 16, 20, 14),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect
-                {
-                    Color = (Color)ColorConverter.ConvertFromString("#18243A"),
-                    BlurRadius = 18,
-                    ShadowDepth = 2,
-                    Opacity = 0.06
-                }
+                Padding = new Thickness(16, 13, 16, 10)
             };
             var timelineGrid = new Grid();
             timelineGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -274,40 +277,45 @@ namespace TwichNarezki
             timelineGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             timelineCard.Child = timelineGrid;
 
-            var timelineHeader = new Grid { Margin = new Thickness(0, 0, 0, 9) };
+            var timelineHeader = new Grid { Margin = new Thickness(1, 0, 1, 10) };
             timelineHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             timelineHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
             var labels = new StackPanel();
             labels.Children.Add(new TextBlock
             {
                 Text = "ТАЙМЛАЙН",
-                FontSize = 12,
+                FontSize = 11,
                 FontWeight = FontWeights.Bold,
-                Foreground = Brush("#27324A")
+                Foreground = Brush("#F0F2F6")
             });
             labels.Children.Add(new TextBlock
             {
-                Text = "Перетаскивайте курсор по дорожке для точной навигации по записи",
-                FontSize = 11,
-                Foreground = Brush("#8993A6"),
-                Margin = new Thickness(0, 4, 0, 0)
+                Text = "Категории Twitch и найденные AI-моменты",
+                FontSize = 10,
+                Foreground = Brush("#929CAD"),
+                Margin = new Thickness(0, 3, 0, 0)
             });
             timelineHeader.Children.Add(labels);
 
-            var zoomPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var zoomPanel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center
+            };
             zoomPanel.Children.Add(new TextBlock
             {
                 Text = "МАСШТАБ",
                 FontSize = 9,
                 FontWeight = FontWeights.SemiBold,
-                Foreground = Brush("#9297A7"),
+                Foreground = Brush("#929CAD"),
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 7, 0)
+                Margin = new Thickness(0, 0, 8, 0)
             });
             _zoomSlider.Minimum = 1;
             _zoomSlider.Maximum = 6;
             _zoomSlider.Value = 2;
-            _zoomSlider.Width = 105;
+            _zoomSlider.Width = 110;
             _zoomSlider.VerticalAlignment = VerticalAlignment.Center;
             _zoomSlider.ValueChanged += (_, _) => RenderTimeline();
             zoomPanel.Children.Add(_zoomSlider);
@@ -317,7 +325,7 @@ namespace TwichNarezki
 
             _timelineCanvas.Height = 184;
             _timelineCanvas.VerticalAlignment = VerticalAlignment.Top;
-            _timelineCanvas.Background = Brush("#FBFCFE");
+            _timelineCanvas.Background = Brush("#202630");
             _timelineCanvas.Cursor = Cursors.Hand;
             _timelineCanvas.MouseLeftButtonDown += TimelineCanvas_MouseLeftButtonDown;
             _timelineCanvas.MouseMove += TimelineCanvas_MouseMove;
@@ -330,8 +338,8 @@ namespace TwichNarezki
             timelineGrid.Children.Add(_timelineScroll);
 
             _statusText.FontSize = 10;
-            _statusText.Foreground = Brush("#8B90A0");
-            _statusText.Margin = new Thickness(1, 7, 0, 0);
+            _statusText.Foreground = Brush("#9AA4B3");
+            _statusText.Margin = new Thickness(1, 8, 0, 0);
             Grid.SetRow(_statusText, 2);
             timelineGrid.Children.Add(_statusText);
             UpdateStatus();
@@ -615,14 +623,14 @@ namespace TwichNarezki
                     X2 = x,
                     Y1 = 29,
                     Y2 = 170,
-                    Stroke = Brush("#E8ECF3"),
+                    Stroke = Brush("#3A4351"),
                     StrokeThickness = 1
                 });
                 var tick = new TextBlock
                 {
                     Text = FormatTime(t),
                     FontSize = 10,
-                    Foreground = Brush("#7B879B"),
+                    Foreground = Brush("#AAB3C1"),
                     FontFamily = new FontFamily("Consolas")
                 };
                 Canvas.SetLeft(tick, Math.Min(x + 4, width - 48));
@@ -634,9 +642,9 @@ namespace TwichNarezki
             {
                 Width = width,
                 Height = 70,
-                Background = Brush("#F0F3F8"),
+                Background = Brush("#303845"),
                 CornerRadius = new CornerRadius(10),
-                BorderBrush = Brush("#E1E7F0"),
+                BorderBrush = Brush("#465160"),
                 BorderThickness = new Thickness(1)
             };
             Canvas.SetLeft(track, 0);
@@ -648,9 +656,9 @@ namespace TwichNarezki
             {
                 Width = width,
                 Height = 25,
-                Background = Brush("#F3F0FF"),
+                Background = Brush("#342F49"),
                 CornerRadius = new CornerRadius(6),
-                BorderBrush = Brush("#E3DDFB"),
+                BorderBrush = Brush("#51466F"),
                 BorderThickness = new Thickness(1)
             };
             Canvas.SetLeft(aiTrack, 0);
@@ -662,7 +670,7 @@ namespace TwichNarezki
                 Text = "AI",
                 FontSize = 9,
                 FontWeight = FontWeights.Bold,
-                Foreground = Brush("#7462C7")
+                Foreground = Brush("#C5B7FF")
             };
             Canvas.SetLeft(aiLabel, 7);
             Canvas.SetTop(aiLabel, 127);
