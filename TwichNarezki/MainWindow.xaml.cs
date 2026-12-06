@@ -15,6 +15,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using Microsoft.Win32;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media.Imaging;
@@ -2196,6 +2197,7 @@ ForEach-Object {{
             MainContent.Visibility = Visibility.Visible;
             RecordingsPage.Visibility = Visibility.Collapsed;
             SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Collapsed;
             SetActiveNavigation(recordingsSelected: false);
         }
 
@@ -2204,9 +2206,89 @@ ForEach-Object {{
             MainContent.Visibility = Visibility.Collapsed;
             RecordingsPage.Visibility = Visibility.Visible;
             SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Collapsed;
             SetActiveNavigation(recordingsSelected: true);
 
             RefreshRecordings();
+        }
+
+        private void CensorshipNav_Click(object sender, RoutedEventArgs e)
+        {
+            MainContent.Visibility = Visibility.Collapsed;
+            RecordingsPage.Visibility = Visibility.Collapsed;
+            SegmentationPage.Visibility = Visibility.Collapsed;
+            CensorshipPage.Visibility = Visibility.Visible;
+
+            SetCensorshipNavigation();
+        }
+
+        private void ChooseCensorshipRecording_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = "Выберите готовую запись для цензуры",
+                Filter = "Видео (*.mp4;*.ts;*.mkv;*.mov)|*.mp4;*.ts;*.mkv;*.mov|Все файлы (*.*)|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+
+            if (dialog.ShowDialog(this) != true)
+                return;
+
+            LoadCensorshipRecording(dialog.FileName);
+        }
+
+        private void LoadCensorshipRecording(string videoPath)
+        {
+            if (_isRecording &&
+                !string.IsNullOrWhiteSpace(_recorder.CurrentFile) &&
+                string.Equals(Path.GetFullPath(videoPath),
+                    Path.GetFullPath(_recorder.CurrentFile),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                MessageBox.Show(this,
+                    "Нельзя запускать распознавание и экспорт для файла, который сейчас записывается. Выберите завершённую запись.",
+                    "Запись активна", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!File.Exists(videoPath))
+            {
+                MessageBox.Show(this, "Файл записи не найден.");
+                return;
+            }
+
+            try
+            {
+                _selectedRecordingPath = videoPath;
+                CensorshipHost.Content = new ProfanityCensorshipView(
+                    videoPath,
+                    seek: seconds =>
+                    {
+                        if (_mediaPlayer == null)
+                            return;
+
+                        _mediaPlayer.Time = (long)(seconds * 1000);
+                        _mediaPlayer.Play();
+                    });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Не удалось открыть цензуру",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void SetCensorshipNavigation()
+        {
+            MainNavButton.Background = Brushes.Transparent;
+            MainNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            RecordingsNavButton.Background = Brushes.Transparent;
+            RecordingsNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            SegmentationNavButton.Background = Brushes.Transparent;
+            SegmentationNavButton.Foreground = new SolidColorBrush(Color.FromRgb(90, 90, 106));
+            CensorshipNavButton.Background = new SolidColorBrush(Color.FromRgb(234, 234, 255));
+            CensorshipNavButton.Foreground = new SolidColorBrush(Color.FromRgb(91, 75, 206));
         }
 
         private async Task TestAIPipelineAsync(string videoPath)
