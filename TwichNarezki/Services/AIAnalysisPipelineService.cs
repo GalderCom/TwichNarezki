@@ -111,10 +111,23 @@ namespace TwichNarezki.Services
                     transcript,
                     cancellationToken);
 
+                // Не превращаем каждую минуту речи в клип:
+                // сохраняем только подтверждённые моделью содержательные события.
+                if (!analysis.IsHighlight || analysis.InterestScore < 78)
+                    continue;
+
+                double windowStart = window.Key * AnalysisWindowSeconds;
+                double windowEnd = Math.Min(transcription.Duration, windowStart + AnalysisWindowSeconds);
+                double clipStart = Math.Max(windowStart, segments.First().Start - 8);
+                double clipEnd = Math.Min(windowEnd, segments.Last().End + 8);
+
+                if (clipEnd - clipStart < 3)
+                    continue;
+
                 result.Candidates.Add(new AIClipCandidate
                 {
-                    StartSeconds = Math.Max(0, segments.First().Start),
-                    EndSeconds = segments.Last().End,
+                    StartSeconds = clipStart,
+                    EndSeconds = clipEnd,
                     Transcript = transcript,
                     Analysis = analysis
                 });
