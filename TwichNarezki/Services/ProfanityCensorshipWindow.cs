@@ -24,6 +24,7 @@ namespace TwichNarezki
         private readonly StackPanel _wordsPanel = new();
         private readonly TextBlock _status = new();
         private readonly Button _applyButton = new();
+        private readonly Button _retryButton = new();
         private readonly List<ProfanityWord> _detected = new();
 
         private static readonly JsonSerializerOptions TranscriptJsonOptions = new()
@@ -117,6 +118,12 @@ namespace TwichNarezki
             close.Click += (_, _) => Close();
             buttons.Children.Add(close);
 
+            _retryButton.Content = "Перераспознать";
+            _retryButton.Padding = new Thickness(12, 8, 12, 8);
+            _retryButton.Margin = new Thickness(0, 0, 8, 0);
+            _retryButton.Click += async (_, _) => await DetectWordsAsync(forceRetranscribe: true);
+            buttons.Children.Add(_retryButton);
+
             _applyButton.Content = "Создать MP4 с бипами";
             _applyButton.Padding = new Thickness(16, 8, 16, 8);
             _applyButton.Background = Brush("#3478D4");
@@ -132,17 +139,20 @@ namespace TwichNarezki
             Content = root;
         }
 
-        private async Task DetectWordsAsync()
+        private async Task DetectWordsAsync(bool forceRetranscribe = false)
         {
             try
             {
                 _applyButton.IsEnabled = false;
-                _status.Text = "Проверяю кэш распознавания...";
+                _retryButton.IsEnabled = false;
+                _status.Text = forceRetranscribe
+                    ? "Принудительно запускаю новое распознавание..."
+                    : "Проверяю кэш распознавания...";
                 using IDisposable aiLease =
                     await BackgroundWorkCoordinator.EnterAiAsync();
 
                 WhisperTranscriptionResult transcription =
-                    await LoadOrCreateTranscriptionAsync();
+                    await LoadOrCreateTranscriptionAsync(forceRetranscribe);
 
                 _detected.Clear();
 
@@ -212,9 +222,11 @@ namespace TwichNarezki
                     ? $"Проверено слов: {inspectedWords}. Совпадений нет. Если мат произнесён, но не распознан Whisper, его можно добавить вручную в следующем обновлении."
                     : $"Проверено слов: {inspectedWords}. Найдено совпадений: {_detected.Count}. Проверьте список перед экспортом.";
                 _applyButton.IsEnabled = _detected.Count > 0;
+                _retryButton.IsEnabled = true;
             }
             catch (Exception ex)
             {
+                _retryButton.IsEnabled = true;
                 _status.Text = "Ошибка распознавания: " + ex.Message;
                 MessageBox.Show(this, ex.Message, "Ошибка цензуры", MessageBoxButton.OK, MessageBoxImage.Error);
             }
@@ -352,12 +364,13 @@ namespace TwichNarezki
         }
 
 
-        private async Task<WhisperTranscriptionResult> LoadOrCreateTranscriptionAsync()
+        private async Task<WhisperTranscriptionResult> LoadOrCreateTranscriptionAsync(
+            bool forceRetranscribe)
         {
             string cachePath = Path.ChangeExtension(_videoPath, ".transcript.json");
             var videoInfo = new FileInfo(_videoPath);
 
-            if (File.Exists(cachePath))
+            if (!forceRetranscribe && File.Exists(cachePath))
             {
                 var cacheInfo = new FileInfo(cachePath);
                 if (cacheInfo.LastWriteTimeUtc >= videoInfo.LastWriteTimeUtc)
