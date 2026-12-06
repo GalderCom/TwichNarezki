@@ -384,9 +384,34 @@ namespace TwichNarezki
             _timelineCanvas.MouseMove += TimelineCanvas_MouseMove;
             _timelineCanvas.MouseLeftButtonUp += TimelineCanvas_MouseLeftButtonUp;
             _timelineCanvas.LostMouseCapture += (_, _) => _isTimelineDragging = false;
-            _timelineScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+            // Горизонтальная навигация должна оставаться доступной всегда:
+            // при увеличении масштаба длинная запись шире viewport.
+            _timelineScroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Visible;
             _timelineScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            _timelineScroll.CanContentScroll = false;
+            _timelineScroll.HorizontalContentAlignment = HorizontalAlignment.Left;
+            _timelineScroll.PanningMode = PanningMode.HorizontalOnly;
             _timelineScroll.Content = _timelineCanvas;
+
+            // Колёсико над таймлайном прокручивает его по горизонтали.
+            // Shift + колёсико даёт более мелкий шаг навигации.
+            _timelineScroll.PreviewMouseWheel += (_, e) =>
+            {
+                if (_timelineScroll.ScrollableWidth <= 0)
+                    return;
+
+                double direction = e.Delta > 0 ? -1 : 1;
+                double step = Keyboard.IsKeyDown(Key.LeftShift) ||
+                              Keyboard.IsKeyDown(Key.RightShift)
+                    ? 90
+                    : 240;
+
+                _timelineScroll.ScrollToHorizontalOffset(
+                    Math.Max(0, Math.Min(_timelineScroll.ScrollableWidth,
+                        _timelineScroll.HorizontalOffset + direction * step)));
+                e.Handled = true;
+            };
+
             _timelineScroll.SizeChanged += (_, _) => RenderTimeline();
             Grid.SetRow(_timelineScroll, 1);
             timelineGrid.Children.Add(_timelineScroll);
@@ -770,6 +795,7 @@ namespace TwichNarezki
             _pixelsPerSecond = fitPixelsPerSecond * Math.Pow(1.7, _zoomSlider.Value - 1);
             var width = Math.Max(viewportWidth, duration * _pixelsPerSecond);
             _timelineCanvas.Width = width;
+            _timelineCanvas.HorizontalAlignment = HorizontalAlignment.Left;
             _timelineCanvas.Children.Clear();
 
             var targetTickSeconds = 85 / _pixelsPerSecond;
@@ -907,8 +933,16 @@ namespace TwichNarezki
             }
 
             RenderPlayhead();
-            Dispatcher.BeginInvoke(new Action(() =>
-                _timelineScroll.ScrollToHorizontalOffset(oldOffsetSeconds * _pixelsPerSecond)));
+
+            // Восстанавливаем тот же временной участок после изменения масштаба
+            // и ждём пересчёта extent/viewport самим ScrollViewer.
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+            {
+                double targetOffset = oldOffsetSeconds * _pixelsPerSecond;
+                double maxOffset = Math.Max(0, _timelineScroll.ScrollableWidth);
+                _timelineScroll.ScrollToHorizontalOffset(
+                    Math.Max(0, Math.Min(maxOffset, targetOffset)));
+            }));
         }
 
         private void RenderPlayhead()
