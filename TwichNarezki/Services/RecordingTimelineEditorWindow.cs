@@ -145,6 +145,7 @@ namespace TwichNarezki
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var titleStack = new StackPanel();
             titleStack.Children.Add(new TextBlock
             {
@@ -171,13 +172,22 @@ namespace TwichNarezki
             Grid.SetColumn(analyzeButton, 1);
             header.Children.Add(analyzeButton);
 
+            var censorButton = MakeButton("✦  Цензура", "#FFF1E8", "#A94D18");
+            censorButton.Padding = new Thickness(14, 9, 14, 9);
+            censorButton.Margin = new Thickness(0, 0, 10, 0);
+            censorButton.VerticalAlignment = VerticalAlignment.Center;
+            censorButton.ToolTip = "Найти нецензурные слова и заменить их бипом";
+            censorButton.Click += (_, _) => OpenCensorshipWindow();
+            Grid.SetColumn(censorButton, 2);
+            header.Children.Add(censorButton);
+
             var backButton = MakeButton("←  К записям", "#FFFFFF", "#3D4858");
             backButton.BorderBrush = Brush("#D8DEE8");
             backButton.BorderThickness = new Thickness(1);
             backButton.Padding = new Thickness(16, 9, 16, 9);
             backButton.VerticalAlignment = VerticalAlignment.Center;
             backButton.Click += (_, _) => RequestClose?.Invoke(this, EventArgs.Empty);
-            Grid.SetColumn(backButton, 2);
+            Grid.SetColumn(backButton, 3);
             header.Children.Add(backButton);
             root.Children.Add(header);
 
@@ -243,6 +253,7 @@ namespace TwichNarezki
             transport.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             transport.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             transport.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            transport.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var playButton = new Button
             {
                 Width = 40, Height = 40, Margin = new Thickness(8, 0, 14, 0),
@@ -283,6 +294,32 @@ namespace TwichNarezki
             _timeText.Margin = new Thickness(0, 0, 10, 0);
             Grid.SetColumn(_timeText, 2);
             transport.Children.Add(_timeText);
+
+            var volumePanel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            volumePanel.Children.Add(new TextBlock
+            {
+                Text = "Громкость", FontSize = 10, Foreground = Brush("#687386"),
+                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0)
+            });
+            var volumeSlider = new Slider
+            {
+                Minimum = 0, Maximum = 100, Value = 100, Width = 82,
+                VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = "Громкость предпросмотра"
+            };
+            volumeSlider.ValueChanged += (_, _) =>
+            {
+                if (_previewPlayer != null)
+                    _previewPlayer.Volume = (int)volumeSlider.Value;
+            };
+            volumePanel.Children.Add(volumeSlider);
+            Grid.SetColumn(volumePanel, 3);
+            transport.Children.Add(volumePanel);
             Grid.SetRow(transport, 1);
             previewColumn.Children.Add(transport);
             Grid.SetColumn(previewColumn, 1);
@@ -600,6 +637,32 @@ namespace TwichNarezki
             {
                 _isAnalyzingAI = false;
             }
+        }
+
+        private void OpenCensorshipWindow()
+        {
+            if (_isRecordingSource)
+            {
+                MessageBox.Show("Цензура доступна после завершения записи.",
+                    "Цензура", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (!TryParseSegmentTime(_segmentStartBox.Text, out var start) ||
+                !TryParseSegmentTime(_segmentEndBox.Text, out var end) ||
+                end <= start)
+            {
+                MessageBox.Show("Сначала выбери сегмент на таймлайне или укажи корректные начало и конец.",
+                    "Цензура", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var window = new ProfanityCensorshipWindow(
+                _videoPath, start, end, SeekToTime)
+            {
+                Owner = Window.GetWindow(this)
+            };
+            window.ShowDialog();
         }
 
         private void ConfigurePositionSlider()
