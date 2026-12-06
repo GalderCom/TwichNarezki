@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using LibVLCSharp.Shared;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -21,6 +22,10 @@ namespace TwichNarezki
         private readonly double _clipStart;
         private double _clipEnd;
         private readonly Action<double>? _seek;
+        private LibVLC? _previewVlc;
+        private LibVLCSharp.Shared.MediaPlayer? _previewPlayer;
+        private Media? _previewMedia;
+        private double? _pendingPreviewSeek;
         private readonly StackPanel _wordsPanel = new();
         private readonly TextBlock _status = new();
         private readonly Button _applyButton = new();
@@ -62,6 +67,7 @@ namespace TwichNarezki
 
             BuildInterface();
             Loaded += async (_, _) => await DetectWordsAsync();
+            Unloaded += (_, _) => StopPreview();
         }
 
         private void BuildInterface()
@@ -260,15 +266,88 @@ namespace TwichNarezki
                     Padding = new Thickness(8, 4, 8, 4),
                     Margin = new Thickness(8, 0, 0, 0),
                     Tag = word,
-                    IsEnabled = _seek != null,
-                    ToolTip = _seek == null
-                        ? "Откройте цензуру из сегментации, чтобы перейти к этому моменту"
-                        : "Перейти к слову в предпросмотре"
+                    IsEnabled = true,
+                    ToolTip = "Прослушать запись с момента найденного слова"
                 };
-                listen.Click += (_, _) => _seek?.Invoke(word.Start);
+                listen.Click += (_, _) => PlayWord(word.Start);
                 Grid.SetColumn(listen, 1);
                 row.Children.Add(listen);
                 _wordsPanel.Children.Add(row);
+            }
+        }
+
+        private void PlayWord(double seconds)
+        {
+            try
+            {
+                if (_seek != null)
+                {
+                    _seek(seconds);
+                    return;
+                }
+
+                if (_previewVlc == null || _previewPlayer == null || _previewMedia == null)
+                {
+                    Core.Initialize();
+                    _previewVlc = new LibVLC("--no-video-title-show", "--quiet");
+                    _previewPlayer = new LibVLCSharp.Shared.MediaPlayer(_previewVlc)
+                    {
+                        Volume = 100,
+                        EnableHardwareDecoding = true
+                    };
+
+                    _previewPlayer.Playing += (_, _) =>
+                    {
+                        if (_pendingPreviewSeek is double pending)
+                        {
+                            _pendingPreviewSeek = null;
+                            _previewPlayer.Time = (long)(pending * 1000);
+                        }
+                    };
+
+                    _previewPlayer.EncounteredError += (_, _) =>
+                        Dispatcher.BeginInvoke(new Action(() =>
+                            _status.Text = "Не удалось воспроизвести запись через VLC."));
+
+                    _previewMedia = new Media(_previewVlc, new Uri(_videoPath));
+                }
+
+                if (_previewPlayer.IsPlaying)
+                {
+                    _previewPlayer.Time = (long)(seconds * 1000);
+                }
+                else
+                {
+                    _pendingPreviewSeek = seconds;
+                    if (!_previewPlayer.Play(_previewMedia))
+                        throw new InvalidOperationException("VLC не смог запустить воспроизведение.");
+                }
+
+                _status.Text = $"Воспроизведение с {Format(seconds)}";
+            }
+            catch (Exception ex)
+            {
+                _status.Text = "Ошибка воспроизведения: " + ex.Message;
+                MessageBox.Show(ex.Message, "Прослушивание", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void StopPreview()
+        {
+            try
+            {
+                _previewPlayer?.Stop();
+                _previewMedia?.Dispose();
+                _previewMedia = null;
+                _previewPlayer?.Dispose();
+                _previewPlayer = null;
+                _previewVlc?.Dispose();
+                _previewVlc = null;
+                _pendingPreviewSeek = null;
+            }
+            catch
+            {
+                // VLC может завершать декодирование в момент закрытия страницы.
             }
         }
 
