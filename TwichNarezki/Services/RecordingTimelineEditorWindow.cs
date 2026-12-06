@@ -615,6 +615,7 @@ namespace TwichNarezki
             _positionSlider.Value = seconds;
             _timeText.Text = FormatTime(seconds) + "  /  " + FormatTime(_durationSeconds);
             RenderPlayhead();
+            _previewPlayer.Play();
         }
 
         private async Task AnalyzeHighlightsAsync()
