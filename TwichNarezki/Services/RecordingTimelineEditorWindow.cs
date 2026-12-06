@@ -861,7 +861,7 @@ namespace TwichNarezki
             if (string.IsNullOrWhiteSpace(value))
                 return "Clip";
 
-            var invalid = Path.GetInvalidFileNameChars();
+            var invalid = System.IO.Path.GetInvalidFileNameChars();
             var safe = new string(value
                 .Select(c => invalid.Contains(c) ? '_' : c)
                 .ToArray());
