@@ -55,6 +55,8 @@ namespace TwichNarezki
         private bool _initialPauseApplied;
         private bool _isAnalyzingAI;
 
+        public event Action<string, double, double, Action<double>>? CensorshipRequested;
+
         public RecordingTimelineEditorView(
        string videoPath,
        RecordingTimelineDocument timeline,
@@ -693,12 +695,7 @@ namespace TwichNarezki
                 return;
             }
 
-            var window = new ProfanityCensorshipWindow(
-                _videoPath, start, end, SeekToTime)
-            {
-                Owner = Window.GetWindow(this)
-            };
-            window.ShowDialog();
+            CensorshipRequested?.Invoke(_videoPath, start, end, SeekToTime);
         }
 
         private void ConfigurePositionSlider()
