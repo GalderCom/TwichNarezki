@@ -201,6 +201,15 @@ namespace TwichNarezki
 
                 // Некоторые версии распознавания возвращают склеенные токены
                 // с пунктуацией. Нормализация удаляет знаки и приводит ё к е.
+                // Дополнительная проверка текста целого сегмента обязательна:
+                // word_timestamps иногда возвращает неполные/искажённые токены.
+                // Она дополняет временные метки Whisper, а не заменяет их.
+                foreach (var segment in transcription.Segments
+                    .Where(s => s.End > _clipStart && s.Start < _clipEnd))
+                {
+                    AddSegmentTextFallback(segment.Text, segment.Start, segment.End);
+                }
+
                 _detected.Sort((a, b) => a.Start.CompareTo(b.Start));
                 RenderDetectedWords();
                 _status.Text = _detected.Count == 0
@@ -346,6 +355,27 @@ namespace TwichNarezki
             }
         }
 
+        private void AddSegmentTextFallback(string? text, double segmentStart, double segmentEnd)
+        {
+            var tokens = Regex.Matches(text ?? "", @"[\\p{L}\\p{M}]+")
+                .Cast<Match>()
+                .ToList();
+
+            if (tokens.Count == 0 || segmentEnd <= segmentStart)
+                return;
+
+            // Если word timestamps неполные, приблизительно восстанавливаем
+            // время токена внутри сегмента Whisper. Точные метки сохраняются,
+            // если это слово уже пришло от Whisper.
+            double duration = segmentEnd - segmentStart;
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                double start = segmentStart + duration * i / tokens.Count;
+                double end = segmentStart + duration * (i + 1) / tokens.Count;
+                AddIfProfane(tokens[i].Value, start, end, 0);
+            }
+        }
+
         private void AddIfProfane(
             string rawWord,
             double start,
@@ -367,10 +397,19 @@ namespace TwichNarezki
             if (clippedEnd <= clippedStart)
                 return;
 
-            // Убираем повтор одного слова, если Whisper выдал пересекающиеся токены.
+            // Убираем повтор, если слово уже найдено по word timestamps.
+            // Сравниваем также нормализованный текст и пересечение интервалов:
+            // fallback может иметь менее точные временные границы.
             if (_detected.Any(existing =>
-                Math.Abs(existing.Start - clippedStart) < 0.08 &&
-                Math.Abs(existing.End - clippedEnd) < 0.12))
+            {
+                string existingNormalized = Normalize(existing.Text);
+                bool sameWord = existingNormalized == normalized;
+                bool overlaps = existing.End >= clippedStart - 0.25 &&
+                                existing.Start <= clippedEnd + 0.25;
+                bool samePosition = Math.Abs(existing.Start - clippedStart) < 0.08 &&
+                                    Math.Abs(existing.End - clippedEnd) < 0.12;
+                return samePosition || (sameWord && overlaps);
+            }))
                 return;
 
             _detected.Add(new ProfanityWord
@@ -384,10 +423,24 @@ namespace TwichNarezki
 
         private static string Normalize(string value)
         {
+            // NFKC сводит совместимые Unicode-формы к обычным символам.
+            // Ё и е считаются одинаковыми; удаляется пунктуация и мусор ASR.
             string normalized = (value ?? "")
+                .Normalize(System.Text.NormalizationForm.FormKC)
                 .ToLowerInvariant()
                 .Replace('ё', 'е')
                 .Replace('ъ', 'ь');
+
+            // Whisper иногда смешивает кириллицу с визуально похожими
+            // латинскими буквами. Приводим наиболее частые омоглифы.
+            normalized = normalized
+                .Replace('a', 'а').Replace('e', 'е')
+                .Replace('o', 'о').Replace('p', 'р')
+                .Replace('c', 'с').Replace('x', 'х')
+                .Replace('y', 'у').Replace('k', 'к')
+                .Replace('m', 'м').Replace('t', 'т')
+                .Replace('b', 'в').Replace('h', 'н');
+
             return Regex.Replace(normalized, @"[^а-я]", "");
         }
 
