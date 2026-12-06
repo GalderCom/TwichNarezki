@@ -221,7 +221,7 @@ namespace TwichNarezki
             {
                 _retryButton.IsEnabled = true;
                 _status.Text = "Ошибка распознавания: " + ex.Message;
-                MessageBox.Show(this, ex.Message, "Ошибка цензуры", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show( ex.Message, "Ошибка цензуры", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -280,12 +280,12 @@ namespace TwichNarezki
 
             if (selected.Count == 0)
             {
-                MessageBox.Show(this, "Не выбрано ни одного слова для цензуры.");
+                MessageBox.Show( "Не выбрано ни одного слова для цензуры.");
                 return;
             }
             if (!File.Exists(FfmpegPath))
             {
-                MessageBox.Show(this, "FFmpeg не найден: " + FfmpegPath);
+                MessageBox.Show( "FFmpeg не найден: " + FfmpegPath);
                 return;
             }
 
@@ -343,12 +343,12 @@ namespace TwichNarezki
                     throw new InvalidOperationException(error);
 
                 _status.Text = "Цензурированная копия сохранена.";
-                MessageBox.Show(this, $"Готово:\n{dialog.FileName}", "Цензура", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show( $"Готово:\n{dialog.FileName}", "Цензура", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
                 _status.Text = "Ошибка экспорта.";
-                MessageBox.Show(this, ex.Message, "Ошибка экспорта", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show( ex.Message, "Ошибка экспорта", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
