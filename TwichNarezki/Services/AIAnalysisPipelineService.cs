@@ -1,8 +1,8 @@
-﻿
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -15,8 +15,13 @@ namespace TwichNarezki.Services
         private readonly AIAnalysisService _analysisService;
         private readonly RecordingTimelineService _timelineService;
 
-        // Один блок текста на одну минуту записи.
         private const double AnalysisWindowSeconds = 60;
+
+        private static readonly JsonSerializerOptions CacheJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = true,
+            WriteIndented = true
+        };
 
         public AIAnalysisPipelineService(
             RecordingTimelineService? timelineService = null)
@@ -32,40 +37,16 @@ namespace TwichNarezki.Services
             CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(videoPath))
-                throw new ArgumentException(
-                    "Не указан путь к видеозаписи.",
-                    nameof(videoPath));
+                throw new ArgumentException("Не указан путь к видеозаписи.", nameof(videoPath));
 
             if (!File.Exists(videoPath))
-                throw new FileNotFoundException(
-                    "Видеозапись не найдена.",
-                    videoPath);
+                throw new FileNotFoundException("Видеозапись не найдена.", videoPath);
 
-            string audioPath = await _audioService.ExtractAudioAsync(
-                videoPath,
-                cancellationToken);
+            // Единственный тяжёлый AI-проход за раз. Запись не использует этот шлюз.
+            using IDisposable aiLease = await BackgroundWorkCoordinator.EnterAiAsync(cancellationToken);
 
-            WhisperTranscriptionResult transcription;
-
-            try
-            {
-                transcription = await _whisperService.TranscribeAsync(
-                    audioPath,
-                    cancellationToken);
-            }
-            finally
-            {
-                // WAV большой, поэтому удаляем его после Whisper.
-                try
-                {
-                    if (File.Exists(audioPath))
-                        File.Delete(audioPath);
-                }
-                catch
-                {
-                    // Если файл занят, оставляем его на диске.
-                }
-            }
+            WhisperTranscriptionResult transcription =
+                await LoadOrCreateTranscriptionAsync(videoPath, cancellationToken);
 
             var result = new AIAnalysisPipelineResult
             {
@@ -83,15 +64,12 @@ namespace TwichNarezki.Services
             if (validSegments.Count == 0)
             {
                 await _timelineService.SaveAIHighlightsAsync(
-                    videoPath,
-                    Array.Empty<AIHighlightSegment>(),
-                    cancellationToken);
+                    videoPath, Array.Empty<AIHighlightSegment>(), cancellationToken);
                 return result;
             }
 
             var windows = validSegments
-                .GroupBy(s => (long)Math.Floor(
-                    s.Start / AnalysisWindowSeconds))
+                .GroupBy(s => (long)Math.Floor(s.Start / AnalysisWindowSeconds))
                 .OrderBy(g => g.Key);
 
             foreach (var window in windows)
@@ -99,25 +77,20 @@ namespace TwichNarezki.Services
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var segments = window.ToList();
-
-                string transcript = string.Join(
-                    " ",
-                    segments.Select(s => s.Text.Trim()));
+                string transcript = string.Join(" ", segments.Select(s => s.Text.Trim()));
 
                 if (string.IsNullOrWhiteSpace(transcript))
                     continue;
 
                 var analysis = await _analysisService.AnalyzeSpeechAsync(
-                    transcript,
-                    cancellationToken);
+                    transcript, cancellationToken);
 
-                // Не превращаем каждую минуту речи в клип:
-                // сохраняем только подтверждённые моделью содержательные события.
                 if (!analysis.IsHighlight || analysis.InterestScore < 78)
                     continue;
 
                 double windowStart = window.Key * AnalysisWindowSeconds;
-                double windowEnd = Math.Min(transcription.Duration, windowStart + AnalysisWindowSeconds);
+                double windowEnd = Math.Min(
+                    transcription.Duration, windowStart + AnalysisWindowSeconds);
                 double clipStart = Math.Max(windowStart, segments.First().Start - 8);
                 double clipEnd = Math.Min(windowEnd, segments.Last().End + 8);
 
@@ -150,27 +123,75 @@ namespace TwichNarezki.Services
 
             return result;
         }
+
+        private async Task<WhisperTranscriptionResult> LoadOrCreateTranscriptionAsync(
+            string videoPath,
+            CancellationToken cancellationToken)
+        {
+            string cachePath = Path.ChangeExtension(videoPath, ".transcript.json");
+            var videoInfo = new FileInfo(videoPath);
+
+            // WhisperTranscriptionService уже сохраняет JSON рядом с WAV.
+            // Имя совпадает с именем исходного видео, поэтому повторное распознавание не нужно.
+            if (File.Exists(cachePath))
+            {
+                var cacheInfo = new FileInfo(cachePath);
+                if (cacheInfo.LastWriteTimeUtc >= videoInfo.LastWriteTimeUtc)
+                {
+                    try
+                    {
+                        string cachedJson = await File.ReadAllTextAsync(
+                            cachePath, cancellationToken);
+                        var cached = JsonSerializer.Deserialize<WhisperTranscriptionResult>(
+                            cachedJson, CacheJsonOptions);
+
+                        if (cached != null && cached.Duration > 0 &&
+                            cached.Segments != null)
+                            return cached;
+                    }
+                    catch (JsonException)
+                    {
+                        // Повреждённый кэш будет создан заново.
+                    }
+                }
+            }
+
+            string audioPath = await _audioService.ExtractAudioAsync(
+                videoPath, cancellationToken);
+
+            try
+            {
+                return await _whisperService.TranscribeAsync(
+                    audioPath, cancellationToken);
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(audioPath))
+                        File.Delete(audioPath);
+                }
+                catch
+                {
+                    // Если WAV занят, оставляем его для последующей очистки.
+                }
+            }
+        }
     }
 
     public sealed class AIAnalysisPipelineResult
     {
         public string VideoPath { get; set; } = "";
-
         public string Language { get; set; } = "";
-
         public double DurationSeconds { get; set; }
-
         public List<AIClipCandidate> Candidates { get; set; } = new();
     }
 
     public sealed class AIClipCandidate
     {
         public double StartSeconds { get; set; }
-
         public double EndSeconds { get; set; }
-
         public string Transcript { get; set; } = "";
-
         public AIAnalysisResult Analysis { get; set; } = new();
     }
 }
