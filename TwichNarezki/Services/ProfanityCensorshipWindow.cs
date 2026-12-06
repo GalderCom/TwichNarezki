@@ -81,7 +81,7 @@ namespace TwichNarezki
 
             var hint = new TextBlock
             {
-                Text = $"Проверяется выбранный фрагмент: {Format(_clipStart)} — {Format(_clipEnd)}. Снимите отметку с ошибочно распознанных слов.",
+                Text = $"Запись: {Path.GetFileName(_videoPath)}. Проверяемый фрагмент: {Format(_clipStart)} — {( _clipEnd == double.MaxValue ? "вся запись" : Format(_clipEnd))}. Снимите отметку с ошибочно распознанных слов.",
                 TextWrapping = TextWrapping.Wrap, FontSize = 12,
                 Foreground = Brush("#718096"), Margin = new Thickness(0, 0, 0, 12)
             };
@@ -259,7 +259,11 @@ namespace TwichNarezki
                     Content = "Прослушать",
                     Padding = new Thickness(8, 4, 8, 4),
                     Margin = new Thickness(8, 0, 0, 0),
-                    Tag = word
+                    Tag = word,
+                    IsEnabled = _seek != null,
+                    ToolTip = _seek == null
+                        ? "Откройте цензуру из сегментации, чтобы перейти к этому моменту"
+                        : "Перейти к слову в предпросмотре"
                 };
                 listen.Click += (_, _) => _seek?.Invoke(word.Start);
                 Grid.SetColumn(listen, 1);
