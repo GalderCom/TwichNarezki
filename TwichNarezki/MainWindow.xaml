@@ -645,6 +645,13 @@
                                                                                 Background="#EAE7FF" Foreground="#6554D9"
                                                                                 BorderThickness="0" Cursor="Hand"
                                                                                 Click="OpenRecording_Click"/>
+                                                                            <Button Content="🛡" Tag="{Binding Recording}"
+                                                                                Width="30" Height="27" Padding="0"
+                                                                                Margin="5,0,0,0"
+                                                                                Background="#E8F4EE" Foreground="#278354"
+                                                                                BorderThickness="0" Cursor="Hand"
+                                                                                ToolTip="Открыть запись в цензуре"
+                                                                                Click="CensorRecording_Click"/>
                                                                             <Button Content="✕" Tag="{Binding Recording}"
                                                                                 Width="30" Height="27" Padding="0"
                                                                                 Margin="5,0,0,0"
