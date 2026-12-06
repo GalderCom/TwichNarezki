@@ -1870,6 +1870,16 @@ ForEach-Object {{
                     _timeline,
                     _isRecording);
 
+                _timelineEditor.CensorshipRequested += (path, start, end, seek) =>
+                {
+                    MainContent.Visibility = Visibility.Collapsed;
+                    RecordingsPage.Visibility = Visibility.Collapsed;
+                    SegmentationPage.Visibility = Visibility.Collapsed;
+                    CensorshipPage.Visibility = Visibility.Visible;
+                    SetCensorshipNavigation();
+                    LoadCensorshipRecording(path, start, end, seek);
+                };
+
                 _timelineEditor.RequestClose += (_, _) =>
                 {
                     _timelineEditor = null;
@@ -1883,6 +1893,7 @@ ForEach-Object {{
                 MainContent.Visibility = Visibility.Collapsed;
                 RecordingsPage.Visibility = Visibility.Collapsed;
                 SegmentationPage.Visibility = Visibility.Visible;
+                CensorshipPage.Visibility = Visibility.Collapsed;
 
                 SetSegmentationNavigation();
             }
@@ -2254,7 +2265,11 @@ ForEach-Object {{
             LoadCensorshipRecording(dialog.FileName);
         }
 
-        private void LoadCensorshipRecording(string videoPath)
+        private void LoadCensorshipRecording(
+            string videoPath,
+            double clipStart = 0,
+            double clipEnd = double.MaxValue,
+            Action<double>? seek = null)
         {
             if (_isRecording &&
                 !string.IsNullOrWhiteSpace(_recorder.CurrentFile) &&
@@ -2279,14 +2294,9 @@ ForEach-Object {{
                 _selectedRecordingPath = videoPath;
                 CensorshipHost.Content = new ProfanityCensorshipView(
                     videoPath,
-                    seek: seconds =>
-                    {
-                        if (_mediaPlayer == null)
-                            return;
-
-                        _mediaPlayer.Time = (long)(seconds * 1000);
-                        _mediaPlayer.Play();
-                    });
+                    clipStart,
+                    clipEnd,
+                    seek);
             }
             catch (Exception ex)
             {
