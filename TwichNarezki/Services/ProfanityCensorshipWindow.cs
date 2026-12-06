@@ -204,16 +204,10 @@ namespace TwichNarezki
                     }
                 }
 
-                // Некоторые версии распознавания возвращают склеенные токены
-                // с пунктуацией. Нормализация удаляет знаки и приводит ё к е.
-                // Дополнительная проверка текста целого сегмента обязательна:
-                // word_timestamps иногда возвращает неполные/искажённые токены.
-                // Она дополняет временные метки Whisper, а не заменяет их.
-                foreach (var segment in transcription.Segments
-                    .Where(s => s.End > _clipStart && s.Start < _clipEnd))
-                {
-                    AddSegmentTextFallback(segment.Text, segment.Start, segment.End);
-                }
+                // Важно: не добавляем повторно приблизительные отметки для сегментов,
+                // где Whisper уже вернул точные временные метки отдельных слов.
+                // Иначе один и тот же мат может получить вторую, раннюю отметку.
+                // Сегменты без word_timestamps уже обработаны в первом цикле.
 
                 _detected.Sort((a, b) => a.Start.CompareTo(b.Start));
                 RenderDetectedWords();
